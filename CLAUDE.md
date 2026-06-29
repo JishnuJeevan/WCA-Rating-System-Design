@@ -1,0 +1,161 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Memory
+
+All project memory lives in `.claude/memory/` (local to this repo). Never write memory for this project to the global `~/.claude/` folder. The index is at `.claude/memory/MEMORY.md`.
+
+## Project Overview
+
+This is a **greenfield implementation project**. No application code exists yet. The goal is to build a WCA Performance Rating System using historical WCA competition data, eventually served through a public website.
+
+The full specification is in `docs/System Requirements - WCA Performance Rating System.pdf`. The guiding principle: this system measures **competition performance** (how well did a competitor do relative to the field in this competition?), not estimated skill (Elo-style).
+
+**Build order: data analysis script first → validate formula and parameters → then build the website.**
+
+## Data
+
+The WCA public export (v2.0.2, June 29 2026) is in `data/WCA_export_v2_180_20260629T000014Z.tsv/`. Files are large — `results.tsv` is ~600MB, `result_attempts.tsv` is ~450MB — so memory-efficient processing matters.
+
+Key tables and their columns:
+
+| File | Key columns |
+|------|-------------|
+| `WCA_export_results.tsv` | `id`, `pos`, `best`, `average`, `competition_id`, `round_type_id`, `event_id`, `person_id`, `format_id` |
+| `WCA_export_result_attempts.tsv` | `value`, `attempt_number`, `result_id` |
+| `WCA_export_competitions.tsv` | `id`, `year`, `month`, `day`, `country_id` |
+| `WCA_export_persons.tsv` | `wca_id`, `name`, `country_id` |
+| `WCA_export_events.tsv` | `id`, `format` (time/number/multi) |
+
+Special values in `results.average` and `result_attempts.value`:
+- `-1` = DNF (Did Not Finish)
+- `-2` = DNS (Did Not Start)
+- `0` = no result (e.g. `average` for a best-of-3 round)
+- Positive integers = centiseconds for most events; move count for FMC; encoded multi-blind score
+
+## Rating System Formulas
+
+Ratings are **per-event** and must **not** be compared across events (3x3 times are different scale than FMC moves). Process competitions **chronologically** per event.
+
+### Base Score
+```
+Base Score = 1 / Average
+```
+- Lower times → higher Base Score (inverse relationship)
+- DNF result → see DNF Handling below
+- Average is in centiseconds for time events; moves for FMC
+
+### Round Score
+```
+Round Score =
+  Base Score
+  + Sum(Base Scores of every competitor beaten)
+  - Sum(Base Scores of every competitor that finished ahead)
+```
+Rewards both fast solving and finishing ahead of strong opponents, using only data from within the round itself (no historical ratings needed).
+
+### Competition Rating
+```
+Competition Rating = Sum of all Round Scores across all rounds in that competition
+```
+
+### Career Rating
+```
+Career Rating = Sum of all Competition Ratings (cumulative, never decreases)
+```
+
+### Performance Rating
+```
+Performance Rating = normalized weighted average of last N competitions
+
+weight(competition) = 0.5 ^ (days_since_competition / half_life_days)
+
+Normalized weight = weight / sum(all weights)
+```
+
+- **N is configurable**: 5, 10, or 20 (user-selectable on the website)
+- **half_life_days**: either 365 or 730 — to be determined by data analysis
+- Weights are **normalized** so it is a weighted average of recent form, not a weighted sum. This ensures fair comparison regardless of how frequently a competitor competes or their geographic access to competitions.
+- No inactivity penalty — rating freezes until the competitor attends another competition.
+
+### Provisional Rating
+- Fewer than **5 competitions**: show rating with a "provisional" tag; still included in rankings but visually flagged
+- 5 or more competitions: full Performance Rating with no tag
+- Threshold is fixed at 5 regardless of the N setting
+
+## DNF Handling
+
+**Open question — must be resolved by data analysis before finalizing.**
+
+Two approaches to test:
+
+1. **Current spec approach**: DNF = Base Score of 0. Competitor finishes behind everyone. Round Score becomes `0 + 0 - Sum(all other Base Scores)` — a large negative number in a strong field.
+
+2. **Proposed improved approach**: Exclude DNF competitors from the scoring pool entirely. They neither count as "beaten" nor "finished ahead." Their Round Score = 0 (neutral).
+
+The second approach is especially important for **BLD events** where DNF does not mean a bad performance — it often means the competitor attempted something risky. In 3x3 Blind and Multi-Blind, DNF rates are high even among elite competitors. The large negative Round Score from approach 1 would unfairly punish BLD ratings.
+
+**Recommendation**: test both; default to approach 2 (exclude from pool). Keep it configurable.
+
+## Key Design Decisions (Do Not Change Without Good Reason)
+
+- **Competition size naturally affects rating** — large competitions give more Base Scores to sum, so winning Worlds is worth more than winning a 20-person local. This is intentional. The key test is whether a US invite-only competition with 20 sub-5-second solvers scores comparably to Worlds.
+- **No normalization across events** — separate scales per event are acceptable; ratings from different events must not be compared directly
+- **No record bonuses** — WR/CR/NR get no additional points; the fast time is already rewarded by the Base Score
+- **No titles/ranks initially** — Grandmaster/Master/Expert tiers should only be defined after analysing the actual rating distribution
+- **Career Rating rewards longevity; Performance Rating rewards recent form** — these answer different questions and should not be conflated
+
+## Implementation Requirements
+
+The pipeline for each event must run in this order:
+
+1. Load and sort competitions chronologically
+2. For each competition, for each round: compute Base Scores → apply DNF handling → compute Round Scores
+3. Accumulate Competition Ratings per competitor
+4. Accumulate Career Ratings per competitor (running total)
+5. Update Performance Ratings (half-life weighted, normalized, sliding N-competition window)
+
+## Data Analysis — Must Be Done Before Building the Website
+
+The following analyses need to be run as Python scripts against the real WCA data. Results will determine the final formula parameters.
+
+### 1. DNF Handling Comparison
+- Compute ratings for BLD events (333bf, 444bf, 555bf, 333mbf) under both DNF approaches
+- Compare the Round Score distribution: how negative do DNF scores get under approach 1?
+- Check if top BLD competitors (e.g. by WCA ranking) have sensible ratings under each approach
+- **Decision**: pick the approach that feels fair for BLD without distorting 3x3
+
+### 2. Competition Strength Check
+- Find a specific competitor who has both attended Worlds and won a small local competition
+- Compare the Competition Ratings from each
+- **Expected**: Worlds should score higher. If not, the formula has a problem.
+- **Bonus test**: US invite-only competition (top 20 nationally, all sub-5-second solvers) vs winning a 200-person regional — which scores higher and by how much?
+
+### 3. Rating Farming Check
+- Find a world-class competitor (e.g. top-10 3x3 globally) who has attended many small local competitions
+- Plot their Career Rating over time — does it grow unrealistically fast from weak-field competitions?
+- Compare against a competitor of similar ability who only attends major competitions
+
+### 4. N Parameter Test (5 vs 10 vs 20)
+- Compute Performance Ratings for the top 100 competitors in 3x3 using N=5, N=10, N=20
+- Compare the ranking order — do the top 10 stay the same? How much does it shift?
+- **Decision**: if rankings are stable across N values, default to N=5 for simplicity
+
+### 5. Half-Life Parameter Test (365 vs 730 days)
+- Compute Performance Ratings using half_life=365 and half_life=730
+- Compare rankings for active competitors vs competitors who have been inactive for 1-2 years
+- **Decision**: 730 aligns with the World Championship cycle (every 2 years); 365 is more sensitive to recent form. Pick based on what feels right for the rankings.
+
+### 6. Rating Distribution
+- After computing Career Ratings and Performance Ratings for all competitors in 3x3:
+  - What are the min, max, median, and mean values?
+  - What does the distribution look like? (histogram)
+  - Are the numbers human-readable or do they need a display offset/multiplier?
+- Repeat for at least one other event (e.g. 2x2, FMC) to understand cross-event scale differences
+
+### 7. Stability Check
+- Pick a competitor with a long history. Simulate them having one very bad competition (e.g. DNF all rounds).
+- How much does their Performance Rating drop?
+- Does it recover after one good competition?
+- **Expected**: Performance Rating should be somewhat sensitive to recent results but not catastrophically unstable
