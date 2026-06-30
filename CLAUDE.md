@@ -105,6 +105,9 @@ The second approach is especially important for **BLD events** where DNF does no
 - **No record bonuses** — WR/CR/NR get no additional points; the fast time is already rewarded by the Base Score
 - **No titles/ranks initially** — Grandmaster/Master/Expert tiers should only be defined after analysing the actual rating distribution
 - **Career Rating rewards longevity; Performance Rating rewards recent form** — these answer different questions and should not be conflated
+- **333mbf Base Score uses the encoded value directly** — the WCA encodes multi-blind results so that a smaller value is always a better result (per the WCA export README). `1/encoded_value` therefore works the same as all other events; no special formula needed.
+- **Rounds with no average use `best` (single)** — when `average = 0` (Bo1/Bo2/Bo3 formats, or head-to-head finals where the WCA database does not record individual times), use the `best` column as the Base Score input. This also applies to the head-to-head format specifically: until the WCA stores per-solve times for those finals, `best` is the only available result.
+- **Ties broken by `best` single** — when two competitors share the same `average`, the one with the better `best` single is ranked higher (i.e., counts as having beaten the tied competitor). This mirrors official WCA tiebreak rules.
 
 ## Implementation Requirements
 
@@ -118,36 +121,66 @@ The pipeline for each event must run in this order:
 
 ## Data Analysis — Must Be Done Before Building the Website
 
-The following analyses need to be run as Python scripts against the real WCA data. Results will determine the final formula parameters.
+All analysis lives in the `analysis/` folder, kept separate from the website code that will be built later.
+
+### Code Structure
+
+```
+analysis/
+  pipeline.py                   # Core formula logic — imported by all notebooks
+  01_dnf_handling.ipynb
+  02_competition_strength.ipynb
+  03_rating_farming.ipynb
+  04_n_parameter.ipynb
+  05_half_life.ipynb
+  06_rating_distribution.ipynb
+  07_stability_check.ipynb
+```
+
+`pipeline.py` contains all formula implementations (base score, round score, competition rating, career rating, performance rating). The notebooks import from it and focus purely on analysis — no formula logic is duplicated across notebooks.
+
+### Report Convention
+
+After completing each analysis notebook:
+1. Add a short **"Findings" markdown cell** at the bottom of the notebook — 2-3 bullets covering what was observed and what decision was made.
+2. Add/update the corresponding section in **`analysis/report.md`** with paper-ready prose (observations, assumptions validated or invalidated, conclusion). This is the document to reference when writing the paper.
+
+The following analyses need to be run as Jupyter notebooks against the real WCA data. Results will determine the final formula parameters.
 
 ### 1. DNF Handling Comparison
+**Affects: Both** — DNF handling determines Round Scores, which feed into Competition Ratings, which are the building blocks of both Career and Performance Ratings. The decision made here propagates to everything downstream.
 - Compute ratings for BLD events (333bf, 444bf, 555bf, 333mbf) under both DNF approaches
 - Compare the Round Score distribution: how negative do DNF scores get under approach 1?
 - Check if top BLD competitors (e.g. by WCA ranking) have sensible ratings under each approach
 - **Decision**: pick the approach that feels fair for BLD without distorting 3x3
 
 ### 2. Competition Strength Check
+**Affects: Both** — Competition Ratings are the unit of accumulation for Career Rating and the input to Performance Rating's weighted average. If a Competition Rating from Worlds doesn't outweigh one from a small local, both ratings are broken at the source.
 - Find a specific competitor who has both attended Worlds and won a small local competition
 - Compare the Competition Ratings from each
 - **Expected**: Worlds should score higher. If not, the formula has a problem.
 - **Bonus test**: US invite-only competition (top 20 nationally, all sub-5-second solvers) vs winning a 200-person regional — which scores higher and by how much?
 
 ### 3. Rating Farming Check
+**Affects: Career Rating only** — Career Rating is cumulative and never decreases, so it is inherently biased toward competitors who compete more. This analysis checks whether that bias becomes exploitable (i.e., grinding many weak local competitions inflates Career Rating unrealistically). Performance Rating is not susceptible because it only looks at the last N competitions with decay weighting.
 - Find a world-class competitor (e.g. top-10 3x3 globally) who has attended many small local competitions
 - Plot their Career Rating over time — does it grow unrealistically fast from weak-field competitions?
 - Compare against a competitor of similar ability who only attends major competitions
 
 ### 4. N Parameter Test (5 vs 10 vs 20)
+**Affects: Performance Rating only** — N is a parameter exclusive to the Performance Rating formula (sliding window of last N competitions). Career Rating accumulates all competitions regardless.
 - Compute Performance Ratings for the top 100 competitors in 3x3 using N=5, N=10, N=20
 - Compare the ranking order — do the top 10 stay the same? How much does it shift?
 - **Decision**: if rankings are stable across N values, default to N=5 for simplicity
 
 ### 5. Half-Life Parameter Test (365 vs 730 days)
+**Affects: Performance Rating only** — The half-life decay weight is part of the Performance Rating formula. Career Rating treats all Competition Ratings equally regardless of when they occurred.
 - Compute Performance Ratings using half_life=365 and half_life=730
 - Compare rankings for active competitors vs competitors who have been inactive for 1-2 years
 - **Decision**: 730 aligns with the World Championship cycle (every 2 years); 365 is more sensitive to recent form. Pick based on what feels right for the rankings.
 
 ### 6. Rating Distribution
+**Affects: Both** — Checks whether the raw numbers for both Career and Performance Ratings are human-readable on the website, and confirms they behave differently across events as expected.
 - After computing Career Ratings and Performance Ratings for all competitors in 3x3:
   - What are the min, max, median, and mean values?
   - What does the distribution look like? (histogram)
@@ -155,6 +188,7 @@ The following analyses need to be run as Python scripts against the real WCA dat
 - Repeat for at least one other event (e.g. 2x2, FMC) to understand cross-event scale differences
 
 ### 7. Stability Check
+**Affects: Performance Rating only** — Career Rating can never drop, so stability is not a concern for it. This analysis validates that Performance Rating is sensitive enough to reflect recent bad form but not so volatile that one bad competition is catastrophic.
 - Pick a competitor with a long history. Simulate them having one very bad competition (e.g. DNF all rounds).
 - How much does their Performance Rating drop?
 - Does it recover after one good competition?
