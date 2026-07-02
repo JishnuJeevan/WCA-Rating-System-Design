@@ -9,9 +9,9 @@ This is a greenfield implementation project to build a WCA Performance Rating Sy
 
 **Why:** Measure competition performance (not Elo-style skill) — "how well did this competitor perform relative to everyone else in this competition?"
 
-**Current status:** Design phase complete. Code structure scaffolded. Data analysis is the next step — 7 Jupyter notebooks to run before the website is built. No formula code written yet.
+**Current status:** `pipeline.py` is written and validated against real WCA data. Notebook 01 (DNF handling) is complete, executed, and its decision is locked into CLAUDE.md and the pipeline default. Notebooks 02–07 are still empty scaffolds — that's the next work.
 
-**How to apply:** All formulas and decisions are in CLAUDE.md. When resuming, move to writing the pipeline.py formula code and filling in the analysis notebooks.
+**How to apply:** All formulas and decisions are in CLAUDE.md — treat it as the source of truth over this memory file if they ever disagree. When resuming, continue with notebook 02 (competition strength check).
 
 ## Formula summary
 
@@ -28,10 +28,18 @@ This is a greenfield implementation project to build a WCA Performance Rating Sy
 
 ## Open decisions (resolve via data analysis)
 
-1. **DNF handling**: Two options — (a) DNF = Base Score 0, producing large negative Round Scores in strong fields; (b) exclude DNF from scoring pool, Round Score = 0. Option (b) is better for BLD events. Test both.
+1. ~~**DNF handling**~~ — **Resolved** (notebook 01): `exclude` mode for BLD events (`333bf`, `444bf`, `555bf`, `333mbf`), `zero` mode for all other events. See below.
 2. **N value**: 5, 10, or 20? Test whether rankings are stable across values.
 3. **half_life_days**: 365 (sensitive to recent form) vs 730 (aligns with World Championship 2-year cycle). Test both.
 4. **Rating distribution**: Are values human-readable? Do we need a display offset?
+
+## DNF handling decision (notebook 01, resolved)
+
+`dnf_mode="exclude"` for BLD events, `dnf_mode="zero"` for everything else — this is `pipeline.py`'s `default_dnf_mode(event_id)`, used automatically when `dnf_mode="auto"` (the default).
+
+**Why:** DNF rates are 34–63% for BLD events vs 0.8% for standard events (50-90x more common) — DNF in BLD is a structurally different, much more frequent outcome, not usually a mistake. Under `zero` mode, top-10-world-ranked 4x4x4/5x5x5 Blindfolded competitors lost ~30% of career rating on average, and two were pushed to a **negative** career rating outright. 3x3x3 Blindfolded elites were barely affected (~3.4% loss) since their personal DNF rate is low — the split is real, not incidental.
+
+**Also fixed along the way — a Base Score input bug**: BLD events' `average` field is frequently an unranked mean-of-3 (WCA ranks these rounds by best single, not the mean, even in Best-of-3 format). Reading `average` directly misclassified 34–56% of BLD results as full DNFs. Fix: `effective_value()` in `pipeline.py` now always uses `best` for BLD events regardless of format; non-BLD events unchanged (average, falling back to best when `average == 0`). Full write-up in `analysis/report.md` §1, notebook is `analysis/01_dnf_handling.ipynb`.
 
 ## Resolved design decisions (this session)
 
@@ -44,25 +52,30 @@ This is a greenfield implementation project to build a WCA Performance Rating Sy
 - No inactivity penalty
 - Career Rating = longevity/consistency signal; Performance Rating = recent form signal
 
-## Code structure (scaffolded, no code written yet)
+## Code structure
 
 ```
 analysis/
-  pipeline.py                   # Core formula logic — to be written first
-  01_dnf_handling.ipynb
-  02_competition_strength.ipynb
-  03_rating_farming.ipynb
-  04_n_parameter.ipynb
-  05_half_life.ipynb
-  06_rating_distribution.ipynb
-  07_stability_check.ipynb
-  report.md                     # Paper-ready write-up, one section per analysis
+  pipeline.py                   # Core formula logic — done, validated against real data
+  01_dnf_handling.ipynb         # Done — executed, findings cell + report.md §1 written
+  02_competition_strength.ipynb # Empty scaffold — next up
+  03_rating_farming.ipynb       # Empty scaffold
+  04_n_parameter.ipynb          # Empty scaffold
+  05_half_life.ipynb            # Empty scaffold
+  06_rating_distribution.ipynb  # Empty scaffold
+  07_stability_check.ipynb      # Empty scaffold
+  report.md                     # Paper-ready write-up, one section per analysis — §1 written
 ```
 
 See [[feedback-analysis-notebooks]] for the report convention (Findings cell in notebook + prose in report.md).
 
+## pipeline.py implementation notes (useful when extending it)
+
+- Only `results.tsv` + `competitions.tsv` are needed — `result_attempts.tsv` is unused, since Base Score comes from the already-aggregated average/best columns.
+- `compute_round_scores` uses the WCA `pos` column directly for beaten/ahead ordering rather than re-deriving order from average/best — `pos` already implements the official best-single tiebreak.
+- `load_results_for_event` reads `results.tsv` in 500k-row chunks, filtering to one event per chunk, to keep peak memory low despite the ~600MB file.
+- `dnf_mode="auto"` (default everywhere) resolves per-event via `default_dnf_mode()`; pass `"exclude"`/`"zero"` explicitly to force a mode for comparison.
+
 ## Next session
 
-1. Write `pipeline.py` — implement all formula functions (base score, round score, competition rating, career rating, performance rating) with DNF handling configurable.
-2. Start with analysis #1 (DNF handling) since its decision unblocks everything else.
-3. After each notebook, update the Findings cell and `analysis/report.md`.
+Continue with analysis #2 (competition strength check) — verify a Worlds Competition Rating outweighs a small local, and test the US invite-only vs 200-person-regional case from CLAUDE.md.

@@ -45,6 +45,7 @@ Base Score = 1 / Average
 - Lower times → higher Base Score (inverse relationship)
 - DNF result → see DNF Handling below
 - Average is in centiseconds for time events; moves for FMC
+- **Exception for BLD events** (`333bf`, `444bf`, `555bf`, `333mbf`): always use `best`, not `average` — see Key Design Decisions
 
 ### Round Score
 ```
@@ -86,17 +87,17 @@ Normalized weight = weight / sum(all weights)
 
 ## DNF Handling
 
-**Open question — must be resolved by data analysis before finalizing.**
+**Resolved by `analysis/01_dnf_handling.ipynb` — see `analysis/report.md` §1 for full write-up.**
 
-Two approaches to test:
+Two approaches were tested:
 
-1. **Current spec approach**: DNF = Base Score of 0. Competitor finishes behind everyone. Round Score becomes `0 + 0 - Sum(all other Base Scores)` — a large negative number in a strong field.
+1. **`zero`**: DNF = Base Score of 0, competitor stays in the scoring pool and finishes behind everyone. Round Score becomes `0 + 0 - Sum(all other Base Scores)` — a large negative number in a strong field.
 
-2. **Proposed improved approach**: Exclude DNF competitors from the scoring pool entirely. They neither count as "beaten" nor "finished ahead." Their Round Score = 0 (neutral).
+2. **`exclude`**: DNF competitors are removed from the scoring pool entirely. They neither count as "beaten" nor "finished ahead." Their Round Score = 0 (neutral).
 
-The second approach is especially important for **BLD events** where DNF does not mean a bad performance — it often means the competitor attempted something risky. In 3x3 Blind and Multi-Blind, DNF rates are high even among elite competitors. The large negative Round Score from approach 1 would unfairly punish BLD ratings.
+**Decision: `exclude` for BLD events (`333bf`, `444bf`, `555bf`, `333mbf`); `zero` for every other event.** This is the `pipeline.py` default (`dnf_mode="auto"` → `default_dnf_mode(event_id)`), and both modes remain available as an explicit override.
 
-**Recommendation**: test both; default to approach 2 (exclude from pool). Keep it configurable.
+Why: DNF rates are 34–63% for BLD events vs 0.8% for a standard event like 3x3 — 50-90x more common, and often reflects a risky attempt rather than a mistake. Under `zero` mode, even top-10-world-ranked competitors in 4x4x4/5x5x5 Blindfolded lost ~30% of their career rating on average, and two were pushed to a **negative** career rating outright — clearly unfair given their skill level. For non-BLD events, DNF is rare and typically does reflect a real mistake, so punishing it under `zero` mode is appropriate and carries little risk of this kind of distortion.
 
 ## Key Design Decisions (Do Not Change Without Good Reason)
 
@@ -107,6 +108,7 @@ The second approach is especially important for **BLD events** where DNF does no
 - **Career Rating rewards longevity; Performance Rating rewards recent form** — these answer different questions and should not be conflated
 - **333mbf Base Score uses the encoded value directly** — the WCA encodes multi-blind results so that a smaller value is always a better result (per the WCA export README). `1/encoded_value` therefore works the same as all other events; no special formula needed.
 - **Rounds with no average use `best` (single)** — when `average = 0` (Bo1/Bo2/Bo3 formats, or head-to-head finals where the WCA database does not record individual times), use the `best` column as the Base Score input. This also applies to the head-to-head format specifically: until the WCA stores per-solve times for those finals, `best` is the only available result.
+- **BLD events always use `best`, never `average`** — `analysis/01_dnf_handling.ipynb` found that BLD events (`333bf`, `444bf`, `555bf`, `333mbf`) frequently populate `average` with an unranked mean-of-3, even in Best-of-3 rounds where WCA officially ranks (`pos`) by best single. Reading `average` directly (even with the `average = 0` fallback above) misclassified 34–56% of BLD results as full DNFs when the competitor actually had a valid, ranked best single. Fix: for BLD events, `effective_value()` always returns `best`, regardless of format or whether `average` is populated. All other events keep the `average`-with-`best`-fallback rule unchanged.
 - **Ties broken by `best` single** — when two competitors share the same `average`, the one with the better `best` single is ranked higher (i.e., counts as having beaten the tied competitor). This mirrors official WCA tiebreak rules.
 
 ## Implementation Requirements
