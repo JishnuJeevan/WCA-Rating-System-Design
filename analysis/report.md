@@ -94,3 +94,70 @@ non-BLD events, DNF is rare (well under 1%) and typically reflects a genuine
 mistake, so `zero` mode's punishment is both appropriate and low-risk of this kind of
 distortion. Both modes remain available as an explicit override in `pipeline.py` for
 further testing.
+
+## 2. Competition Strength Check (`02_competition_strength.ipynb`)
+
+Competition Rating is the unit of accumulation for both Career Rating (cumulative
+sum) and Performance Rating (weighted average of the last N). If a Competition
+Rating from Worlds doesn't outweigh one from a small local, both ratings are broken
+at the source, so this is the load-bearing assumption checked before analyzing N,
+half-life, or the rating distribution.
+
+### Main test: the same competitor at Worlds vs. a small local win
+
+Using 3x3x3, every competitor who both won (`pos == 1` in the Final) a small
+competition (field size ≤ 20) and separately appears in a World Championship's
+results was identified via `WCA_export_championships.tsv`
+(`championship_type == 'world'`). 466 competitors satisfy both conditions; the
+strongest-ranked is **Max Park** (world rank #13, multiple-time world champion),
+who won `RenoFall2018` — a 20-person Northern California local — and has attended
+every World Championship from 2013 to 2025.
+
+| Competition | Field size | Competition Rating |
+|---|---|---|
+| RenoFall2018 (won, local) | 20 | 0.0316 |
+| WC2019 (Worlds) | 807 | 1.052 |
+| WC2025 (Worlds) | 1823 | 2.391 |
+
+For the same competitor at a comparable skill level, WC2019 scores **33x** higher
+than the small local win, and WC2025 (the largest Worlds yet) scores **76x**
+higher. Plotting Competition Rating against field size across Max Park's entire
+3x3x3 history shows Worlds appearances sitting far above the bulk of local/national
+competitions, tracking field size closely throughout. The main test passes: the
+rating scale behaves correctly at the extremes.
+
+### Bonus test: a real invite-only comp vs. a large open Nationals
+
+Two real competitions were compared directly, rather than a constructed field:
+**CubingUSA All Stars 2025** — an invite-only competition, 81 competitors across
+all 17 events (32 in 3x3x3) — vs. **CubingUSA Nationals 2023** — a large open
+competition, ~1000 competitors across all events (1014 in 3x3x3). Max Park won
+both outright, making him a clean same-competitor, same-era natural experiment.
+All Stars' field was genuinely elite — round 1 top 8 in 3x3x3 ran 5.03s–6.37s.
+
+| Competition | Field size (3x3x3) | Max Park's Competition Rating |
+|---|---|---|
+| CubingUSA All Stars 2025 (invite-only) | 32 | 0.0791 |
+| CubingUSA Nationals 2023 (open) | 1014 | 1.3090 |
+
+Nationals scores **16.6x higher**, despite All Stars being the faster, more
+elite field and Max Park winning both. This is a direct consequence of what a
+winner's Round Score reduces to: for the 1st-place finisher, `sum_ahead` is zero
+and `sum_beaten` covers everyone else in the pool, so their Round Score equals the
+sum of every Base Score in the round, including their own. That sum grows with the
+**number** of competitors far more than with how fast any one of them is — 1014
+competitors, even at ordinary open-competition speeds, produce a much larger sum
+than 32 competitors at elite speeds. This matches the "competition size naturally
+affects rating" design decision already documented in `CLAUDE.md` — the same
+mechanism that makes Worlds so thoroughly outscore any local in the main test
+above.
+
+### Decision
+
+No formula change — both tests produced the expected, documented behavior. The
+main test confirms Competition Rating scales correctly with competition strength
+at the extremes. The bonus test confirms and quantifies that field **size**
+dominates field **speed**, which is intentional per `CLAUDE.md`'s design
+decisions, but is worth surfacing explicitly on the website (e.g. showing field
+size alongside Competition Rating) so a small elite field isn't misread as "weak"
+relative to a larger, slower one.
