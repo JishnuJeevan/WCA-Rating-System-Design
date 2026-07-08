@@ -161,3 +161,104 @@ dominates field **speed**, which is intentional per `CLAUDE.md`'s design
 decisions, but is worth surfacing explicitly on the website (e.g. showing field
 size alongside Competition Rating) so a small elite field isn't misread as "weak"
 relative to a larger, slower one.
+
+## 3. Rating Farming Check (`03_rating_farming.ipynb`)
+
+Career Rating is a cumulative sum that never decreases, so it is inherently biased
+toward competitors who compete more often. This analysis checks whether that bias is
+*exploitable* — whether a competition history dominated by many small, weak-field
+local competitions can inflate Career Rating unrealistically. Performance Rating is
+out of scope here: it only looks at the last N competitions with decay weighting, so
+old small competitions fall out of its window and cannot affect it the same way.
+
+### Finding real subjects
+
+Using `WCA_export_ranks_average.tsv` (274,171 ranked 3x3x3 competitors total, so
+top-100 is comfortably world-class), the current top 10 turn out to be dominated by
+competitors — mostly Chinese — who almost never attend small competitions,
+plausibly because the competitions available to them are already large
+regional/national events. Broadening to top 100 surfaces **Caio Hideaki Sato**
+(Brazil, world rank #39), whose competition history is dominated by small fields —
+not by choice, but because South America's competitive scene is structurally
+smaller than Asia's or the US's. Even the region's own continental championship,
+`SAC2026` (South American Championship), had only 413 competitors in 3x3x3, versus
+1000+ at a typical US or Chinese national championship. Sato has attended 134
+3x3x3 competitions, 16 of them small fields (≤30 competitors — roughly the bottom
+quartile of all 3x3x3 field sizes) and only 3 large ones (≥200). As a majors-only
+comparison at a similar ability level, **Seung Hyuk Nahm** (Korea, world rank #31)
+has attended 90 competitions, zero of them small, and 28 large ones — reflecting
+Korea/Asia's much larger competitive scene.
+
+### Career Rating trajectories
+
+Both competitors' Career Rating trajectories climb steadily over their careers, with
+no visible jump or change in slope around Sato's small competitions. Despite
+attending 44 *more* competitions than Nahm — including all 16 small ones Nahm has
+none of — Sato's final Career Rating (7.82) ends up substantially **lower** than
+Nahm's (22.45).
+
+### Per-competition contribution
+
+The direct test is how much a small competition is worth compared to a large one,
+for the same person:
+
+| Competitor | Small comps (≤30) | Large comps (≥200) | Avg. rating per small comp | Avg. rating per large comp |
+|---|---|---|---|---|
+| Caio Sato (rank #39) | 16 | 3 | 0.032 | 0.428 |
+| Seung Hyuk Nahm (rank #31) | 0 | 28 | — | 0.548 |
+
+For Sato, a large competition is worth **~13x** as much Career Rating as a small
+one. His 16 small competitions — 12% of everything he's ever attended — contribute
+only 6.6% of his final Career Rating (0.52 of 7.82); removing them entirely would
+cost him less than a tenth of his total. Nahm's per-large-competition value (0.548)
+is on the same scale as Sato's (0.428), confirming the two are being measured
+consistently — the gap between them reflects the competitive **scene each has
+access to**, not attendance volume. Breaking this down by year, Sato's
+per-competition rate holds flat around 0.04–0.09 in every year of his career
+regardless of whether he attended 5 or 23 competitions that year, and Nahm's stays
+consistently 3–6x higher (0.13–0.41) — attendance volume does not itself buy a
+higher rate of return.
+
+### Second example: attendance frequency and longevity, not just field size
+
+A related concern is attendance *frequency* rather than field size — does competing
+much more often let a newer competitor out-accumulate a competitor with a much longer
+career? **Ryan Pilat** (USA, world rank #39, PB average 5.44s, competing since 2016,
+15.3 competitions/year) and **Feliks Zemdegs** (Australia, world rank #47, PB average
+5.53s, competing since 2009, 9.8 competitions/year) are a clean real pair: Ryan is now
+marginally faster and ranked slightly higher, and competes over 50% more often per
+year, but has 7 fewer years of tenure.
+
+| Competitor | Career span | Comps/year | Small comps (≤30) | Large comps (≥200) | Career Rating |
+|---|---|---|---|---|---|
+| Ryan Pilat | 10.0 yrs | 15.3 | 1 | 11 | 21.02 |
+| Feliks Zemdegs | 16.9 yrs | 9.8 | 7 | 35 | 28.03 |
+
+Despite competing far more often per year, Ryan's Career Rating is still **33% behind**
+Feliks's. Feliks's 17-year tenure and 3x more large-field competitions (35 vs. 11)
+outweigh Ryan's higher attendance rate — and notably, Feliks has attended *more* small
+competitions than Ryan (7 vs. 1) despite competing less often overall, so raw
+frequency doesn't track field-size exposure either. Competing often is not itself a
+shortcut to a higher Career Rating, any more than attending small fields is.
+
+This pair also gives a real illustration of Career Rating and Performance Rating
+correctly diverging (`CLAUDE.md`'s "rewards longevity" vs. "rewards recent form"
+distinction): their most recent Performance Ratings (N=5, half-life=365) overlap —
+Ryan's last five readings run 0.108–0.227, Feliks's run 0.146–0.268 — consistent with
+their near-identical current PBs and world ranks. Performance Rating correctly shows
+them as roughly even *right now*, while Career Rating correctly favors Feliks for his
+much larger accumulated competitive output. Neither number contradicts the other; they
+answer different questions.
+
+### Decision
+
+No formula change. Career Rating's "never decreases" property is inherently biased
+toward competing more, as expected and documented in `CLAUDE.md`, but that bias is
+not exploitable in practice: the per-competition reward scales with field strength
+strongly enough (consistent with the competition strength check in §2 above) that
+a competition history dominated by small fields — whether by choice or by the
+limits of a competitor's local scene — cannot meaningfully substitute for attending
+stronger competitions over a longer career. This also means competitors from
+regions with structurally smaller competitive scenes (e.g. South America vs.
+Asia/US) are not unfairly penalized relative to their actual skill: their Career
+Rating simply reflects the competitions genuinely available to them.

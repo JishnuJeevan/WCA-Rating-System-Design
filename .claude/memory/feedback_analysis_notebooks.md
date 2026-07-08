@@ -1,6 +1,6 @@
 ---
 name: feedback-analysis-notebooks
-description: Notebook + report structure for the 7 analysis notebooks
+description: Notebook + report + todo structure for the 7 analysis notebooks
 metadata:
   type: feedback
 ---
@@ -9,6 +9,8 @@ Each analysis notebook must end with a short "Findings" markdown cell (2-3 bulle
 
 A separate `analysis/report.md` holds one paper-ready prose section per analysis. This is the document the user will reference when writing the paper. Update the relevant section in `report.md` after completing each analysis notebook.
 
-**Why:** User intends to write a paper on this rating system. The report needs to be ready as analyses are completed, not written after the fact. Keeping it separate from the notebook means it's a clean, readable document not cluttered by code and cell outputs.
+There is also a **`steps/todo.md`** checklist tracking the whole project (Phase 1 analysis notebooks + open parameters + Phase 2 website). It is easy to forget since it lives outside `analysis/` — check it off explicitly, don't rely on memory/report.md alone to signal progress.
 
-**How to apply:** Whenever an analysis notebook is completed or updated, always (1) add/update the "Findings" cell at the bottom of the notebook, and (2) add/update the corresponding section in `analysis/report.md` with paper-ready prose covering: observations, whether assumptions held, and the decision or conclusion reached.
+**Why:** User intends to write a paper on this rating system. The report needs to be ready as analyses are completed, not written after the fact. Keeping it separate from the notebook means it's a clean, readable document not cluttered by code and cell outputs. `steps/todo.md` is the user's own at-a-glance progress tracker across sessions — after finishing notebook 03, the user had to point out it was never checked off, even though the notebook, report.md, and memory were all already updated.
+
+**How to apply:** Whenever an analysis notebook is completed or updated, always do all three: (1) add/update the "Findings" cell at the bottom of the notebook, (2) add/update the corresponding section in `analysis/report.md` with paper-ready prose covering observations, whether assumptions held, and the decision reached, and (3) check off the corresponding `- [ ]` line(s) in `steps/todo.md` (notebook item, and any "open decisions" line it resolves), with a one-line summary of the decision inline — matching the style already used there for notebooks 01/02/03.
