@@ -287,3 +287,64 @@ ones by roughly an order of magnitude per competition either way. This also mean
 competitors from regions with structurally smaller competitive scenes (e.g. South
 America vs. Asia/US) are not unfairly penalized relative to their actual skill:
 their Career Rating simply reflects the competitions genuinely available to them.
+
+## 4. N Parameter Test (`04_n_parameter.ipynb`)
+
+Performance Rating is a half-life-weighted, normalized average of a competitor's last
+N Competition Ratings, where N (5, 10, or 20) is a user-selectable website setting.
+`CLAUDE.md` asked whether the top-100 3x3x3 ranking order is stable across N — if so,
+default to N=5 for simplicity. Half-life is a separate open parameter (§5); this
+analysis fixes `half_life_days=365` throughout as a working placeholder so N is the
+only variable under test.
+
+### Setup
+
+Using the same top-100-by-current-world-rank universe as §3 (`WCA_export_ranks_average.tsv`,
+event `333`) — 101 competitors after ties at rank 100 — Performance Rating was computed
+for every competitor as of a single shared snapshot date (2026-06-27, the latest 3x3x3
+competition in the dataset), under N=5, N=10, and N=20. Nearly everyone has enough
+history for the comparison to be meaningful: all 101 have ≥5 competitions banked, 99
+have ≥10, and 88 have ≥20 (median 59 total competitions, minimum 8).
+
+### Rankings are not stable across N
+
+| Comparison | Top-10 overlap | Spearman rank correlation | Mean \|rank shift\| (max) |
+|---|---|---|---|
+| N=5 vs. N=10 | 6/10 | 0.764 | 14.38 (64) |
+| N=5 vs. N=20 | 5/10 | 0.667 | 17.68 (74) |
+| N=10 vs. N=20 | 9/10 | 0.887 | 10.50 (38) |
+
+N=10 and N=20 largely agree with each other; N=5 is the clear outlier in every
+measure. Only half of the N=5 top 10 survives at N=20.
+
+### N=5 can badly misrank a genuinely elite competitor
+
+**Ben Zhao** (world rank #70) illustrates the failure mode concretely: he ranks
+**dead last (101st)** of the top-101 cohort under N=5, but 37th under N=10 and 27th
+under N=20. His competition history explains why — his 5 most recent competitions
+before the snapshot all scored low (Competition Rating 0.03–0.10), immediately
+following several much stronger results further back (1.06 in mid-2024, 2.13 in
+mid-2025) that a 5-competition window excludes but a 10- or 20-competition window
+still captures. A world-top-100 competitor landing in last place among his peers
+purely from an ordinary short cold streak is a real defect of N=5, not the intended
+"responsive to recent form" behavior.
+
+### N=10 captures most of the benefit of N=20
+
+Mean absolute rank shift drops from 14.38 (N5→N10) and 17.68 (N5→N20) to just 10.50
+(N10→N20) — most of the settling from N=5's instability has already happened by
+N=10. Combined with 88 of 101 competitors having at least 20 competitions banked
+versus 99 with at least 10, N=20 is achievable for nearly everyone here but buys
+little additional stability over N=10 for a meaningfully longer history requirement.
+
+### Decision
+
+Default to **N=10**, not N=5. `CLAUDE.md`'s guidance was to default to N=5 for
+simplicity *if* rankings prove stable across N — they do not: 50–60% top-10 overlap
+and the Ben Zhao case show N=5 lets an ordinary short slump dominate a rating and
+badly misrank a clearly elite competitor. N=10 already resolves most of that
+instability (Ben Zhao recovers to a plausible 37th), tracks N=20 closely (Spearman
+0.887, the highest of any pair), and requires half as much competition history to
+fill its window. All three values remain available as an explicit user-selectable
+setting on the website per `CLAUDE.md`; this decision only concerns the initial
+default shown to users.

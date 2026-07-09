@@ -75,7 +75,7 @@ weight(competition) = 0.5 ^ (days_since_competition / half_life_days)
 Normalized weight = weight / sum(all weights)
 ```
 
-- **N is configurable**: 5, 10, or 20 (user-selectable on the website)
+- **N is configurable**: 5, 10, or 20 (user-selectable on the website). **Default: N=10** — resolved by `analysis/04_n_parameter.ipynb`, see `analysis/report.md` §4. Rankings were not stable across N (top-100 3x3x3 top-10 overlap only 5-6/10 between N=5 and N=10/N=20); N=5 was volatile enough to rank a world-top-100 competitor dead last off an ordinary short cold streak. N=10 resolves most of that instability and tracks N=20 closely, so it is the default shown on load; all three values remain user-selectable.
 - **half_life_days**: either 365 or 730 — to be determined by data analysis
 - Weights are **normalized** so it is a weighted average of recent form, not a weighted sum. This ensures fair comparison regardless of how frequently a competitor competes or their geographic access to competitions.
 - No inactivity penalty — rating freezes until the competitor attends another competition.
