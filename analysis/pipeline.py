@@ -296,7 +296,7 @@ def performance_rating(
     dates: list[_dt.date],
     as_of: _dt.date,
     n: int = 10,
-    half_life_days: int = 365,
+    half_life_days: int = 730,
 ) -> float | None:
     """Half-life-weighted, normalized average of the last N Competition Ratings
     at or before `as_of`.
@@ -305,6 +305,14 @@ def performance_rating(
     proved too volatile (a top-100-world competitor could rank dead last off an
     ordinary short cold streak); N=10 resolves most of that instability while
     tracking N=20 closely. All of 5/10/20 remain valid, user-selectable values.
+
+    half_life_days defaults to 730 (fixed, not user-selectable) -- see
+    analysis/05_half_life.ipynb / report.md §5. 365 vs 730 barely affects
+    frequently-competing competitors, but 730 is the more conservative choice
+    for competitors with sparse or gapped histories: it anchors their frozen
+    rating closer to their established pre-gap level instead of letting one
+    comeback result swing it as fast as 365 would, and it aligns with the WCA
+    World Championship's 2-year cycle.
 
     Returns None if the person has no qualifying competitions before `as_of`.
     """
@@ -333,12 +341,13 @@ def is_provisional(num_competitions: int) -> bool:
 def performance_rating_timeseries(
     competition_ratings_df_for_person: pd.DataFrame,
     n: int = 10,
-    half_life_days: int = 365,
+    half_life_days: int = 730,
 ) -> pd.DataFrame:
     """Performance Rating evaluated as-of each of the person's own competition
     dates (i.e. "what was their rating right after each competition").
 
     n defaults to 10 -- see analysis/04_n_parameter.ipynb / report.md §4.
+    half_life_days defaults to 730 -- see analysis/05_half_life.ipynb / report.md §5.
 
     competition_ratings_df_for_person: rows for a single person_id, with
     `date` and `competition_rating` columns, any order.

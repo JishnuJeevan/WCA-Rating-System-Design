@@ -63,6 +63,17 @@ SCR (Speedcube Ratings, designed by James Macdiarmid) rates competitors per even
 
 ---
 
-## Potential Borrowings from SCR
+## Potential Borrowings from SCR — Resolved
 
-- **`0.99^days` recency decay** — cleaner and more continuous than a stepped half-life; worth considering as an alternative to the half-life parameter we're testing in notebook 05
+- **`0.99^days` recency decay — considered and rejected** (`analysis/05_half_life.ipynb`,
+  `report.md` §5). It isn't actually a different formula from our
+  `0.5^(days/half_life_days)` — any `0.99^days` decay equals `0.5^(days/H)` with
+  `H = ln(0.5)/ln(0.99) ≈ 69 days`, so borrowing it would just mean setting
+  `half_life_days ≈ 69`. That's far too aggressive for this system: SCR pairs its
+  69-day recency weight with a separate, explicit inactivity-decay mechanism, on the
+  assumption competitors compete often enough that 69 days barely registers. Our
+  system explicitly has no inactivity penalty, and real elite competitors (Caio Sato,
+  Seung Hyuk Nahm — `report.md` §3) go many months between competitions for
+  structural, not skill-related, reasons. Decision: kept our own half-life
+  parameterization and chose `half_life_days = 730` between the two candidates
+  `CLAUDE.md` specified.

@@ -348,3 +348,94 @@ instability (Ben Zhao recovers to a plausible 37th), tracks N=20 closely (Spearm
 fill its window. All three values remain available as an explicit user-selectable
 setting on the website per `CLAUDE.md`; this decision only concerns the initial
 default shown to users.
+
+## 5. Half-Life Parameter Test (`05_half_life.ipynb`)
+
+Performance Rating weights each Competition Rating in the last-N window by
+`0.5 ^ (days_since_competition / half_life_days)`. Unlike N, `half_life_days` is not
+a user-selectable website setting — `CLAUDE.md` calls for a single fixed value,
+either 365 or 730. N is held fixed at 10 (§4) throughout this analysis.
+
+### Why not adopt SCR's `0.99^days` decay instead
+
+Speedcube Ratings' recency weight, `0.99^days_since`, is not a different formula from
+ours — any `0.99^days` decay can be rewritten as `0.5^(days/H)` with
+`H = ln(0.5)/ln(0.99) ≈ 69 days`. Adopting it would just mean setting
+`half_life_days ≈ 69`, a third and much more aggressive candidate than the two
+`CLAUDE.md` specifies. That value doesn't fit this project: SCR pairs its 69-day
+recency weight with a *separate*, explicit inactivity-decay mechanism, on the
+assumption that competitors compete often enough for a 69-day half-life to be barely
+noticeable. `CLAUDE.md` explicitly rejects that model ("no inactivity penalty —
+rating freezes until the competitor attends another competition"), and §3 already
+documented real, elite competitors (Caio Sato, Seung Hyuk Nahm) who go many months
+between competitions for structural reasons tied to their local competitive scene,
+not lack of skill. A 69-day half-life would treat that normal gap as most of a
+career's worth of decay. This analysis therefore tests between the project's own two
+intended candidates, 365 and 730, rather than importing SCR's constant.
+
+### Aggregate ranking stability is high either way
+
+Across the same top-100-by-world-rank 3x3x3 universe used in §3–§4 (101 competitors
+after ties), Performance Rating (N=10) was computed under `half_life_days=365` and
+`half_life_days=730`:
+
+| Comparison | Top-10 overlap | Spearman rank correlation | Mean \|rank shift\| (max) |
+|---|---|---|---|
+| N=5 vs. N=10 (§4, for reference) | 6/10 | 0.764 | 14.38 (64) |
+| HL=365 vs. HL=730 | 9/10 | 0.994 | 2.04 (12) |
+
+Half-life is a far gentler lever than N for this population. Most top-100 competitors
+compete often enough that their last-10-competition window is tightly clustered in
+time — e.g. Yiheng Wang (world rank #1), whose last 10 competitions span just 59
+days, shows only a 0.84% relative difference in Performance Rating between the two
+half-lives.
+
+### Sensitivity concentrates in sparsely-competing histories
+
+Where a competitor's last-10-competition window is spread across a long stretch of
+calendar time, the two half-lives diverge more (confirmed by a clear positive
+correlation between window span and relative HL sensitivity across the group).
+**Yezhen Han** (world rank #49) illustrates this concretely: inactive for 881 days
+(~2.4 years) as of the snapshot date, with a last-10-window spanning 1561 days, their
+Performance Rating differs by 14.2% between the two half-lives — enough to swing
+their rank from 2nd to 8th in the group. Because their strongest results came right
+before they stopped competing, the shorter half-life (365) weights those more
+heavily relative to older results in the same window, producing a higher frozen
+rating than the longer half-life (730), which spreads weight more evenly across the
+full multi-year window.
+
+This also confirms a property of the formula itself: normalized weighting means
+extending the evaluation date past a competitor's last competition multiplies every
+weight in their window by the same constant, which cancels out of the weighted
+average. Performance Rating is therefore mathematically frozen the instant someone
+stops competing — verified directly for all 101 top-100 competitors (0 mismatches
+across 202 checks comparing evaluation at a shared snapshot date vs. each person's
+own last competition date). The half-life choice only affects *which* frozen value a
+long-inactive competitor is left with, based on how their pre-inactivity window was
+shaped — not whether their rating keeps decaying while they're away, which it never
+does under either value.
+
+### The comeback case
+
+The clearest test of "active vs. 1-2-years-inactive" is a competitor who genuinely
+returns after a long gap. **Nikodem Buda** took a real 421-day break (2024-05-31 to
+2025-07-26 — well clear of the COVID-era competition hiatus that dominates most
+large gaps in the dataset) and came back with a strong result. Right at his comeback
+competition, `HL=365` already rates him noticeably higher than `HL=730` (0.0765 vs.
+0.0533, N=10) because it lets a strong comeback result outweigh a weaker pre-gap
+history faster; `HL=730` is slower to move a competitor off their established
+pre-gap level, whether the new result is better or worse.
+
+### Decision
+
+`half_life_days = 730`. Aggregate rankings are stable under either value, so the
+deciding factor is how each treats the minority of competitors with sparse or
+gapped competition histories — and 730 is the more defensible choice there. It
+aligns with the WCA World Championship's 2-year cycle (`CLAUDE.md`), and it is the
+more conservative option for a system that explicitly promises no inactivity
+penalty: it anchors a competitor's frozen rating closer to their established
+pre-gap level rather than letting a single comeback result swing it as fast as
+`HL=365` would. This mirrors the reasoning behind defaulting N to 10 rather than 5
+(§4) — favor stability against the ordinary, often structural, irregularity of WCA
+competition schedules over maximum responsiveness to the single most recent result.
+Unlike N, half-life is not user-selectable, so this is a fixed system constant.
