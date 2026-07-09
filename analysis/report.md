@@ -171,6 +171,13 @@ local competitions can inflate Career Rating unrealistically. Performance Rating
 out of scope here: it only looks at the last N competitions with decay weighting, so
 old small competitions fall out of its window and cannot affect it the same way.
 
+**Threshold note**: this analysis originally defined "small" as ≤30 competitors. It
+was re-run with "small" redefined as ≤50 competitors — the practical minimum
+registration cap most local/small WCA competitions actually run at, so ≤50 better
+reflects what a genuinely small competition looks like in practice. "Large" stays
+≥200 in both passes. The numbers below are from the ≤50 pass; differences from the
+original ≤30 pass are called out inline.
+
 ### Finding real subjects
 
 Using `WCA_export_ranks_average.tsv` (274,171 ranked 3x3x3 competitors total, so
@@ -183,37 +190,48 @@ not by choice, but because South America's competitive scene is structurally
 smaller than Asia's or the US's. Even the region's own continental championship,
 `SAC2026` (South American Championship), had only 413 competitors in 3x3x3, versus
 1000+ at a typical US or Chinese national championship. Sato has attended 134
-3x3x3 competitions, 16 of them small fields (≤30 competitors — roughly the bottom
-quartile of all 3x3x3 field sizes) and only 3 large ones (≥200). As a majors-only
-comparison at a similar ability level, **Seung Hyuk Nahm** (Korea, world rank #31)
-has attended 90 competitions, zero of them small, and 28 large ones — reflecting
-Korea/Asia's much larger competitive scene.
+3x3x3 competitions, **59** of them small fields (≤50 competitors) and only 3 large
+ones (≥200) — at the old ≤30 threshold this was 16 small comps, so the wider
+threshold roughly quadruples his small-comp count. As a majors-only comparison at a
+similar ability level, **Seung Hyuk Nahm** (Korea, world rank #31) has attended 90
+competitions, **3** of them small (0 at the old ≤30 threshold) and 28 large ones —
+still reflecting Korea/Asia's much larger competitive scene, just not *quite* as
+starkly as "zero small competitions ever."
 
 ### Career Rating trajectories
 
 Both competitors' Career Rating trajectories climb steadily over their careers, with
-no visible jump or change in slope around Sato's small competitions. Despite
-attending 44 *more* competitions than Nahm — including all 16 small ones Nahm has
-none of — Sato's final Career Rating (7.82) ends up substantially **lower** than
-Nahm's (22.45).
+no visible jump or change in slope around Sato's small competitions, even though far
+more of his history is now marked "small." Despite attending 44 *more* competitions
+than Nahm — including 59 small ones Nahm has only 3 of — Sato's final Career Rating
+(7.82) ends up substantially **lower** than Nahm's (22.45). These totals are
+identical to the ≤30 pass, since Career Rating itself does not depend on the small/
+large threshold — only how competitions get bucketed for this analysis does.
 
 ### Per-competition contribution
 
 The direct test is how much a small competition is worth compared to a large one,
 for the same person:
 
-| Competitor | Small comps (≤30) | Large comps (≥200) | Avg. rating per small comp | Avg. rating per large comp |
+| Competitor | Small comps (≤50) | Large comps (≥200) | Avg. rating per small comp | Avg. rating per large comp |
 |---|---|---|---|---|
-| Caio Sato (rank #39) | 16 | 3 | 0.032 | 0.428 |
-| Seung Hyuk Nahm (rank #31) | 0 | 28 | — | 0.548 |
+| Caio Sato (rank #39) | 59 | 3 | 0.039 | 0.428 |
+| Seung Hyuk Nahm (rank #31) | 3 | 28 | 0.041 | 0.548 |
 
-For Sato, a large competition is worth **~13x** as much Career Rating as a small
-one. His 16 small competitions — 12% of everything he's ever attended — contribute
-only 6.6% of his final Career Rating (0.52 of 7.82); removing them entirely would
-cost him less than a tenth of his total. Nahm's per-large-competition value (0.548)
-is on the same scale as Sato's (0.428), confirming the two are being measured
-consistently — the gap between them reflects the competitive **scene each has
-access to**, not attendance volume. Breaking this down by year, Sato's
+For Sato, a large competition is worth **~11x** as much Career Rating as a small
+one (down slightly from ~13x at the ≤30 threshold, since the wider cutoff pulls in
+some medium-small competitions worth a bit more than his very smallest ones). His 59
+small competitions — 44% of everything he's ever attended — contribute 29.8% of his
+final Career Rating (2.33 of 7.82); removing them entirely would cost him about 30%
+of his total. This is a much bigger share than the under-10% seen at the ≤30
+threshold, simply because 44% of his competitions now count as "small" instead of
+12% — the wider, more realistic threshold captures more of what he actually attends,
+not a new loophole. Nahm's per-large-competition value (0.548) stays on the same
+scale as Sato's (0.428), and his 3 small comps land at almost the identical
+per-comp value as Sato's (0.041 vs. 0.039) — confirming the two are measured
+consistently and the gap between them reflects the competitive **scene each has
+access to**, not attendance volume. Breaking this down by year (unaffected by the
+threshold change, since it groups by year rather than size class), Sato's
 per-competition rate holds flat around 0.04–0.09 in every year of his career
 regardless of whether he attended 5 or 23 competitions that year, and Nahm's stays
 consistently 3–6x higher (0.13–0.41) — attendance volume does not itself buy a
@@ -229,17 +247,19 @@ career? **Ryan Pilat** (USA, world rank #39, PB average 5.44s, competing since 2
 marginally faster and ranked slightly higher, and competes over 50% more often per
 year, but has 7 fewer years of tenure.
 
-| Competitor | Career span | Comps/year | Small comps (≤30) | Large comps (≥200) | Career Rating |
+| Competitor | Career span | Comps/year | Small comps (≤50) | Large comps (≥200) | Career Rating |
 |---|---|---|---|---|---|
-| Ryan Pilat | 10.0 yrs | 15.3 | 1 | 11 | 21.02 |
-| Feliks Zemdegs | 16.9 yrs | 9.8 | 7 | 35 | 28.03 |
+| Ryan Pilat | 10.0 yrs | 15.3 | 25 | 11 | 21.02 |
+| Feliks Zemdegs | 16.9 yrs | 9.8 | 29 | 35 | 28.03 |
 
 Despite competing far more often per year, Ryan's Career Rating is still **33% behind**
-Feliks's. Feliks's 17-year tenure and 3x more large-field competitions (35 vs. 11)
-outweigh Ryan's higher attendance rate — and notably, Feliks has attended *more* small
-competitions than Ryan (7 vs. 1) despite competing less often overall, so raw
-frequency doesn't track field-size exposure either. Competing often is not itself a
-shortcut to a higher Career Rating, any more than attending small fields is.
+Feliks's — an outcome completely unchanged from the ≤30 pass, since Career Rating
+doesn't depend on this threshold. What *does* change is the small-comp picture: at
+≤30, Feliks looked like the one attending more small comps by a wide margin (7 vs. 1);
+at the more realistic ≤50 threshold their small-comp counts are actually close (29 vs.
+25). Feliks's 17-year tenure and 3x more large-field competitions (35 vs. 11) are what
+drive the gap, not small-competition attendance either way — raw frequency doesn't
+track field-size exposure, and neither threshold changes that conclusion.
 
 This pair also gives a real illustration of Career Rating and Performance Rating
 correctly diverging (`CLAUDE.md`'s "rewards longevity" vs. "rewards recent form"
@@ -258,7 +278,12 @@ not exploitable in practice: the per-competition reward scales with field streng
 strongly enough (consistent with the competition strength check in §2 above) that
 a competition history dominated by small fields — whether by choice or by the
 limits of a competitor's local scene — cannot meaningfully substitute for attending
-stronger competitions over a longer career. This also means competitors from
-regions with structurally smaller competitive scenes (e.g. South America vs.
-Asia/US) are not unfairly penalized relative to their actual skill: their Career
-Rating simply reflects the competitions genuinely available to them.
+stronger competitions over a longer career. This conclusion is robust to the choice
+of "small" threshold: re-running with ≤50 competitors (the practical minimum
+registration cap most small competitions use, versus the original ≤30) changes the
+magnitude of Sato's small-comp contribution (29.8% of his total vs. under 10%
+before) but not the direction or the decision — large comps still outweigh small
+ones by roughly an order of magnitude per competition either way. This also means
+competitors from regions with structurally smaller competitive scenes (e.g. South
+America vs. Asia/US) are not unfairly penalized relative to their actual skill:
+their Career Rating simply reflects the competitions genuinely available to them.
