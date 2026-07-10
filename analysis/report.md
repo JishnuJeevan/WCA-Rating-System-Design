@@ -887,3 +887,47 @@ competition, is no longer applicable — there is no longer an aggregated, decay
 number for a bad result to destabilize — and has been dropped from the analysis plan.
 `08_display_scale.ipynb` remains relevant, now covering both Career Rating and
 per-competition Performance Rating.
+
+## 10. Swiss / Round-Robin Comparison (`10_swiss_comparison.ipynb`) — planned, not yet executed
+
+Follow-up to §7's addendum, raised directly by the "why doesn't chess-style rating
+transfer here" discussion: cubing rounds are a single ranked field, not pairwise
+matches, so Round Score sums against everyone in the round rather than a small,
+skill-matched set of opponents the way chess Swiss/round-robin pairing does. With
+WCA's Head-to-Head format now existing, the natural next question is whether
+something Swiss-like is actually usable in cubing.
+
+**Real-world precedent (checked 2026-07-10):** no cubing organization runs Swiss or
+round-robin pairing. Monkey League (16-competitor single-elimination bracket) and the
+Premier Speedcubing League (double-elimination bracket) are the closest existing
+head-to-head formats, and both are elimination brackets, not Swiss. No evidence found
+of a GAN-run Swiss/round-robin event.
+
+**Logistics finding:** for a 60-person field on 10 head-to-head tables (20
+competitors per heat, 3 heats to cycle the field through one round), Swiss needs
+~7 rounds x 3 heats = 21 sequential heats — pairing for round *R*+1 can't be computed
+until round *R*'s results are fully in, which caps concurrency at the head-to-head
+table count for the whole event, and Swiss doesn't eliminate anyone, so the full
+field plays every round. WCA's own format for the same 60 people runs 3 rounds with
+no pairing dependency (a round's wall-clock time scales with total stations, not
+head-to-head tables) and shrinks the field each round via elimination. Round-robin
+(C(60,2) = 1,770 matches for 60 people) doesn't need discussion beyond that number.
+**Conclusion: not practically deployable at real WCA competition scale** — a WCA
+weekend runs 5-15 different events, where a chess Swiss tournament typically *is*
+the whole event.
+
+**Why this notebook exists anyway:** feasibility and "would it produce a
+meaningfully different ranking" are separate questions. Notebook 10 is scoped to
+answer the second one empirically — simulate Swiss-style standings against the same
+real competition data and Spearman-correlate against both the real official WCA
+ranking and this project's own Round-Score-based ranking, across multiple
+competitions rather than a single anecdote. Full planned methodology (target
+competitions, pairing algorithm, the open deterministic-replay-vs-Monte-Carlo
+match-resolution decision, tiebreak rule) is recorded in the notebook itself.
+
+**Status as of 2026-07-10: planning only, no code written, nothing executed.**
+Whatever the eventual correlation result is, this stays a research/report finding —
+it does not reopen this project's shipped scope (Career Rating + Performance Rating,
+no leaderboard, no chess-style rating; see the Project Overview scope note in
+`CLAUDE.md`). This section will be replaced with real findings once the notebook is
+run.
