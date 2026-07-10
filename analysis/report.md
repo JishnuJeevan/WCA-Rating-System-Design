@@ -646,3 +646,244 @@ competitor participates, even without any change in their underlying skill.
    driver is that different events feed three fundamentally different kinds of raw
    numbers into the same `1/value` formula — time, move count, and encoded score —
    not merely "faster vs. slower."
+
+## 7. Performance Score Formula Validation (`07_performance_recency.ipynb`)
+
+This notebook was originally scoped to design **Live Rating** — the public,
+cross-competitor rating for the site-wide leaderboard and competition seeding. That
+work is **deferred to Phase 3** (see `CLAUDE.md`'s "Live Rating / Seeding —
+DEFERRED" section and `.claude/memory/project_phase3_prediction.md`): every
+accumulation-based candidate tested is structurally gated by opponent access, and
+closing that gap needs a prediction model, not another rating formula. The notebook
+was repurposed instead to formalize a decision made in-chat with ad-hoc scripts
+rather than through this project's normal process: Performance Score's redesign from
+a hard N-window (`04_n_parameter.ipynb`, N=10 default) to a half-life-weighted
+average over a competitor's **full career history with no window at all**.
+
+### Reproducing the cliff-edge artifact
+
+The motivating case, reproduced with real dates and values: **Yiheng Wang** (world
+rank #1)'s old-design Performance Rating (N=10, half_life=730) peaks at **0.463**
+immediately after WC2025 (2025-07-03) — then drops to **0.154**, a 67% single-step
+fall, the instant WC2025 exits his 10-competition window (at HKRCU 20th Anniversary
+2025, 2025-09-20), despite winning every competition in between with no actual
+decline in results. The shipped full-career formula never produces this: it peaks
+lower (0.289, since one huge result is diluted across a much larger denominator) and
+glides down smoothly (0.289 → 0.267 over the same span) instead of cliffing. A milder
+second instance of the same pattern appears around WC2023 in the same competitor's
+history (0.310 → 0.193), confirming this is a structural property of any hard
+N-window rather than a one-off artifact of this particular case.
+
+### The correlation claim does not replicate at proper scale
+
+`CLAUDE.md` previously cited Spearman ρ=0.145 (old N=10) vs. ρ=0.358 (full-career)
+against official world rank, from a quick in-chat spot check against a top-30 cohort.
+Redone properly here — every 3x3x3 competitor with an official world rank
+(`WCA_export_ranks_average.tsv`), n=274,171, evaluated at a single shared snapshot
+date (2026-06-27, matching `04`/`05`'s methodology) — the improvement does not hold
+up:
+
+| Formula variant | Full population (n=274,171) | Established only, ≥5 comps (n=48,094) |
+|---|---|---|
+| Old N=10, half_life=730 | 0.237 | 0.655 |
+| Full-career, half_life=365 | 0.239 | 0.651 |
+| Full-career, half_life=730 (shipped) | 0.234 | 0.649 |
+
+(Values are agreement with official standing, i.e. `-1 × Spearman ρ` against
+`world_rank`, since lower `world_rank` is better.) All three formula variants land
+within a narrow, statistically indistinguishable band at both population scales
+tested — nothing close to a 0.145-vs-0.358 gap. The most likely explanation for the
+original number: a top-30 cohort is a severely restricted range (every member is
+already elite by definition), which both shrinks Spearman ρ and makes it far
+noisier — a difference that looks large on 30 points does not survive being measured
+on the full population. This is a genuine correction to `CLAUDE.md`, not a reason to
+reverse the redesign — see below for why the redesign still holds up on its own
+merits.
+
+### `half_life_days=730` still holds up
+
+Re-running `05_half_life.ipynb`'s top-100-by-world-rank stability check under the
+full-career formula instead of the old N=10-paired design: top-10 overlap 9/10,
+Spearman rank correlation 0.986, mean |rank shift| 3.76 (max 13) between HL=365 and
+HL=730 — essentially unchanged from `05`'s original N=10-paired finding (9/10, 0.994).
+Dropping the N-window didn't change the half-life conclusion; 730 remains a
+reasonable, conservative default given it's now the sole recency mechanism, and there
+is no evidence here to revisit it.
+
+### The field-size/opponent-access limitation, confirmed at the individual level
+
+| Competitor | Official world_rank | Old N=10 rank | Full-career rank (shipped) | Competitions |
+|---|---|---|---|---|
+| Tanish Dhiman | #437 | #1 / 274,171 | #11 / 274,171 | 43 |
+| Yiheng Wang | #1 | #254 / 274,171 | #45 / 274,171 | 117 |
+| Max Park | #13 | #262 / 274,171 | #150 / 274,171 | 204 |
+
+All three numbers match `CLAUDE.md`'s existing claims exactly. Tanish Dhiman narrows
+from literally #1 of the entire 3x3x3 population under the old hard-window design to
+#11 under full-career — a real improvement, but still absurdly overranked relative to
+his true standing. Yiheng Wang and Max Park both move closer to where they belong
+(#254→#45 and #262→#150) without fully closing the gap.
+
+The interesting nuance: these three specific cases move in the correct direction
+under the redesign even though the *aggregate* correlation above barely moves. That's
+not a contradiction — a smoother formula is less prone to letting one huge recent
+result dominate a rating (exactly what the cliff-edge fix addresses), which helps
+individual cases like these, without meaningfully changing the population-wide
+relationship between accumulation-style ratings and true standing. This is a
+field-access/opportunity problem, not a windowing or recency problem — no shape of
+accumulation formula was ever going to close it, which is exactly why Live Rating is
+deferred to Phase 3's prediction-model approach rather than another iteration on this
+formula.
+
+### Decision
+
+**Confirmed**: full-career half-life weighting (`half_life_days=730`, no N-window) as
+Performance Score's shipped formula. The cliff-edge fix is real, reproduced with
+exact real-data numbers, and sufficient justification on its own. The correlation
+improvement originally claimed in-chat does not hold up under a properly scaled test
+and should be treated as corrected rather than cited as supporting evidence going
+forward — `CLAUDE.md`'s Performance Score section needs that number fixed. No formula
+change beyond what was already shipped; this notebook is a validation, not a
+revision.
+
+### Addendum: this decision has since been superseded — aggregation retired entirely
+
+**Everything above in §7 is accurate as a record of what was tested and found — the
+cliff-edge reproduction, the corrected correlation numbers, and the field-access
+findings all still stand.** What changed, in a follow-up in-chat discussion the same
+day, is the conclusion drawn from them. The "confirmed" decision above kept an
+aggregated, half-life-weighted Performance Score as the shipped formula. Further
+real-data investigation immediately afterward found that *any* aggregated version of
+Performance Score — regardless of shape — has the same underlying flaw, and the
+formula has since been retired in favor of a much simpler design with no aggregation
+at all. This addendum documents why, in enough detail to explain to users on the
+website (this was written with that eventual audience in mind, not just as an
+internal note).
+
+#### The problem, in concrete numbers
+
+A rating built by averaging a competitor's Competition Ratings over time — no matter
+how that average is shaped — rewards competing *less*, not more, once a competitor
+has one standout result. Real examples, computed directly from the dataset:
+
+- **Xudong Liu** has competed exactly once (Foshan Open 2026). His single Competition
+  Rating, 0.437, *is* his Performance Score — there's nothing else to average it
+  against. That alone puts him at Performance Score rank **#2 of 274,171** ranked
+  3x3x3 competitors.
+- **Jiahao Zhu** has 7 competitions, two of which were World Championships (WC2023:
+  0.73, WC2025: 1.53 — both driven by placing well, though not winning, in
+  enormous fields: 91st of 1,823 in WC2025's first round). Averaging those 7 results
+  together still nets 0.517 — **Performance Score rank #1**, ahead of every full-time
+  professional competitor in the sport.
+- **Yiheng Wang** — official world rank #1, the sport's reigning World Champion, 117
+  competitions — has a *higher* single best result than either of the above (2.47 at
+  WC2025) but a Performance Score of just 0.281 (**rank #45**), because that peak gets
+  averaged against 116 other results, most of them far more ordinary. The more he
+  competes, the more his average gets pulled toward "typical," not "best."
+- The mechanism generalizes past these three names: only **7 of the top 30 by
+  Performance Score also appear in the top 30 by official world rank.** Several of
+  the other 23 have official world ranks in the thousands or tens of thousands,
+  reached on 1-5 competitions total.
+
+This is not a bug introduced by one specific formula choice. It was tested and found
+true under three genuinely different aggregation shapes, in this order:
+
+1. **A fixed sliding window of the last N competitions** (`04_n_parameter.ipynb`,
+   N=5/10/20) — a strong result contributes full weight right up until it is the
+   (N+1)-th most recent competition, then vanishes in a single step. A competitor who
+   *keeps competing* eventually pushes their own best result out of the window; a
+   competitor who *stops* right after a big result keeps it in the window forever,
+   since there's nothing more recent to push it out.
+2. **A half-life-weighted average over full career history, no window**
+   (`05_half_life.ipynb`, this section above) — removes the hard cliff-edge, but not
+   the underlying issue. Half-life decay by itself doesn't even directly cause the
+   problem — what matters is the *denominator*: every additional competition a person
+   attends adds more total weight to average against, diluting any single result's
+   share. A competitor who competes constantly keeps diluting their own peak, while a
+   competitor who stops keeps 100% of a peak's share forever. Same math, opposite
+   outcomes, depending only on whether someone keeps showing up.
+3. **Sample-size/confidence-based shrinkage, Glicko-style uncertainty, and outlier
+   capping** were all considered as possible corrections (not built) and rejected —
+   each one either reintroduces an inactivity penalty this project already ruled out
+   (`05_half_life.ipynb`'s no-inactivity-penalty finding), requires an arbitrary
+   tuning constant with no principled way to set it, or only narrows the gap without
+   closing it — the same "narrows, doesn't close" outcome the field-access findings
+   above already showed for half-life weighting itself.
+
+#### Why this can't be "fixed" the way a chess rating is
+
+The instinct to reach for something like a chess Elo rating is natural, but doesn't
+transfer to this sport, for two structural reasons:
+
+1. **Cubing rounds are ranked fields, not 1-on-1 matches.** A cubing round ranks
+   everyone from 1st to Nth simultaneously (like a race or a golf tournament), not a
+   sequence of pairwise games. Multi-competitor rating systems for exactly this
+   situation do exist (Plackett-Luce, and Microsoft's TrueSkill, its modern
+   multiplayer descendant) — so this by itself isn't disqualifying.
+2. **Chess has no objective measurement of skill — cubing does.** A chess win only
+   means something relative to the specific opponent faced; that's the entire reason
+   Elo-style rating exists, as a way to infer a hidden number from relative outcomes
+   when there's nothing to directly measure. Cubing has an objective, continuous
+   measurement — the time itself — so building a relative-comparison rating (Elo,
+   TrueSkill, or this project's own Round-Score-based formula) throws away exactly
+   the advantage cubing has that chess never did. Modeling each competitor's actual
+   time distribution directly — which is what a simulation does — uses that
+   advantage instead of discarding it.
+
+Put simply: it's not that this project failed to find the chess-equivalent rating for
+cubing. It's that cubing was never going to need one, because it has better data than
+chess ever had, and forcing an Elo-shaped answer onto it means giving that advantage
+up for nothing.
+
+#### The actual answer: simulation, not another rating formula
+
+The question this exercise was originally trying to answer — "how do I rank
+competitors by current performance, especially for big competitions" — is a real,
+answerable question. It's just not answerable by summing or averaging past results in
+any shape. It's answered by simulation: fit each competitor's own solve-time
+distribution from their real history, simulate outcomes from those distributions
+directly, and read off both a win probability and an estimated time range. This uses
+the actual time data instead of discarding it down to win/loss order the way any
+rating formula (ours or a chess-style one) would.
+
+This is not a novel technique invented for this project — it's standard practice in
+track-and-field/athletics performance modeling, and as of this writing it has already
+been built, publicly, for exactly this sport: `wca-odds-next`
+(github.com/mckeenicholas/wca-odds-next, live at odds.nmckee.org) fits a skew-normal
+distribution per competitor from their real solve history, using the same half-life
+recency weighting this project already uses elsewhere, with DNF modeled as a separate
+probability rather than folded into the time distribution. Verified directly from its
+source. Since a working implementation of this approach already exists, this
+project's Phase 3 plan (see `.claude/memory/project_phase3_prediction.md`) is now an
+integration/reuse decision rather than a build-from-scratch one — Bradley-Terry/
+Plackett-Luce was also considered for this role and set aside, since it only uses
+finish order and structurally cannot produce a time-range estimate no matter how it's
+tuned.
+
+#### What this means for the shipped system
+
+**Performance Score is retired as an aggregated, continuously-updating number.** What
+replaces it is much simpler: **Performance Rating**, defined as a competitor's
+Competition Rating shown per-event — exactly the value this project already computes,
+just displayed as a per-competition history/chart rather than blended into one
+running score. This is analogous to a chess tournament's own "performance rating" —
+a per-event figure, not a career-spanning blend — and it is not used for ranking or
+cross-competitor comparison anywhere in this system. `half_life_days`, the retired
+N-window, and every function built around them (`04_n_parameter.ipynb`,
+`05_half_life.ipynb`, this notebook) remain in the codebase and in this report as a
+record of what was tried and why it didn't work — not deleted, since the next person
+to suggest "what if we just add a window" or "what if we just tune the half-life"
+should be able to see it was already tried, with real data, and why it failed.
+
+**This project does not build a leaderboard or standings feature at all.** Two
+ratings ship: Career Rating (lifetime, cumulative) and Performance Rating
+(per-competition, no aggregation). Neither answers "who's best right now" — that
+question is answered either by WCA's own existing official ranking (personal best
+average/single — the `world_rank` used as ground truth throughout this report) for
+anyone who wants the simplest possible answer, or by Phase 3's simulation-based
+standings for a fuller, probabilistic one. `09_stability_check.ipynb`, originally
+planned to test how sensitive a half-life-weighted Performance Score is to one bad
+competition, is no longer applicable — there is no longer an aggregated, decaying
+number for a bad result to destabilize — and has been dropped from the analysis plan.
+`08_display_scale.ipynb` remains relevant, now covering both Career Rating and
+per-competition Performance Rating.

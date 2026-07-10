@@ -1,19 +1,40 @@
 # Core formula logic for the WCA Performance Rating System.
 # Imported by all analysis notebooks — no analysis code lives here.
 #
-# Formulas per CLAUDE.md:
-#   Base Score        = 1 / average  (fall back to `best` when average == 0)
-#   Round Score        = base_score + sum(base scores beaten) - sum(base scores ahead)
-#   Competition Rating = sum of round scores within a competition
-#   Career Rating       = cumulative sum of Competition Ratings, chronological
-#   Performance Rating = half-life-weighted, normalized average of the last N
-#                         Competition Ratings
+# Formulas per CLAUDE.md (current, shipped design):
+#   Base Score          = 1 / average  (fall back to `best` when average == 0)
+#   Round Score          = base_score + sum(base scores beaten) - sum(base scores ahead)
+#   Competition Rating   = sum of round scores within a competition
+#   Career Rating        = cumulative sum of Competition Ratings, chronological
+#   Performance Rating   = Competition Rating, shown per-event -- NO aggregation.
+#                          There is no separate function for this: it is just
+#                          the `competition_rating` column from
+#                          compute_competition_ratings() below, displayed as a
+#                          per-event history/chart. Not used for ranking.
 #
-# Naming note: CLAUDE.md now calls this "Performance Score" (private, personal
-# form indicator) to distinguish it from "Live Rating" (public, recency/activity
-# -aware standing, designed in 07_performance_recency.ipynb). The functions below
-# keep their original `performance_rating` names to avoid breaking notebooks
-# 01-06, which already call them — the formula itself is unchanged either way.
+# History (kept, not deleted, so this isn't re-derived from scratch later --
+# see CLAUDE.md's Performance Rating section and analysis/report.md's §7
+# addendum for the full reasoning): Performance Rating went through two
+# aggregated designs before landing on "no aggregation at all" above.
+#   1. A hard N-window (5/10/20) of the most recent Competition Ratings
+#      (`04_n_parameter.ipynb`). Produced a "cliff-edge" artifact -- a strong
+#      result kept full weight right up until it aged past the window, then
+#      vanished in one step.
+#   2. A half-life-weighted, normalized average over a competitor's FULL
+#      career history, no window (`05_half_life.ipynb`, `07_performance_
+#      recency.ipynb` -- this was briefly the "shipped" design). Fixed the
+#      cliff-edge, but not the deeper problem: ANY aggregated average, in any
+#      shape, rewards competing *less* once a competitor has one standout
+#      result, since there's nothing left to dilute it against. Verified on
+#      real data: competitors with as few as 1-7 total competitions out-ranked
+#      the reigning 3x3x3 World Champion (117 competitions) under this design.
+# Both `performance_rating(n=...)` and `performance_score(...)` below are kept,
+# UNCHANGED and fully functional, purely for historical reproducibility of
+# notebooks 01-07, which call them intentionally to document what was tried.
+# Neither is called by anything downstream of notebook 07 -- do not use either
+# one for new work. If you're tempted to reach for a window or a half-life to
+# fix a "current form" problem, read the reasoning above first; it's already
+# been tried twice with real data.
 #
 # Only `results.tsv` (average/best/pos) and `competitions.tsv` (dates) are
 # needed — `result_attempts.tsv` is not used, since Base Score is computed
@@ -321,6 +342,11 @@ def compute_competition_ratings(scored_event_df: pd.DataFrame) -> pd.DataFrame:
 
     Requires the `date` column (from load_event_with_dates) to carry
     competition date through for downstream career/performance calcs.
+
+    The `competition_rating` column this returns IS the shipped Performance
+    Rating (see CLAUDE.md's Performance Rating section) -- shown per-event,
+    no aggregation on top of it. No separate performance-rating function is
+    needed for new work; this is the whole computation.
     """
     agg = (
         scored_event_df.groupby(["person_id", "competition_id", "date"], as_index=False)[
@@ -356,7 +382,12 @@ def performance_rating(
     n: int = 10,
     half_life_days: int = 730,
 ) -> float | None:
-    """Half-life-weighted, normalized average of the last N Competition Ratings
+    """RETIRED -- do not use for new work. Kept only for historical
+    reproducibility of notebooks 01-07. Performance Rating is no longer an
+    aggregated value at all; see the module docstring at the top of this file
+    and CLAUDE.md's Performance Rating section.
+
+    Half-life-weighted, normalized average of the last N Competition Ratings
     at or before `as_of`.
 
     n defaults to 10 here for backwards compatibility with notebooks 01-06,
@@ -364,14 +395,9 @@ def performance_rating(
     report.md §4 for that original finding (N=10 beat N=5 under a hard-window
     approach; still valid documentation, no longer the shipped mechanism).
 
-    CLAUDE.md's Performance Score has since moved to a hard-window-free design:
-    half-life weighting over full career history, no N cutoff at all (pass a
-    very large n, e.g. n=100_000, to get that behavior from this same function
-    -- see CLAUDE.md's Performance Score section for why: a hard N-window
-    produces a "cliff-edge" artifact when a strong result ages out in one step).
-    This function's default of n=10 has NOT been updated to match -- any new
-    notebook (07+) computing the shipped Performance Score should pass an
-    explicitly large n, not rely on this default.
+    This is the retired hard-window design. `performance_score()` below was a
+    second, also-retired attempt (full career history, no N cutoff) -- kept
+    side by side so notebook 07 could compute both and compare them directly.
 
     half_life_days defaults to 730 (fixed, not user-selectable) -- see
     analysis/05_half_life.ipynb / report.md §5. 365 vs 730 barely affects
@@ -400,6 +426,71 @@ def performance_rating(
     return sum(w * cr for w, (_d, cr) in zip(weights, window)) / total_weight
 
 
+def performance_score(
+    competition_ratings: list[float],
+    dates: list[_dt.date],
+    as_of: _dt.date,
+    half_life_days: int = 730,
+) -> float | None:
+    """RETIRED -- do not use for new work. Kept only for historical
+    reproducibility of notebook 07. Briefly the shipped Performance Score
+    formula; superseded the same day it was confirmed, once found to have the
+    same "competing less looks better" flaw as the N-window it replaced. See
+    the module docstring at the top of this file and CLAUDE.md's Performance
+    Rating section for the full reasoning.
+
+    Half-life-weighted, normalized average over a competitor's FULL career
+    history at or before `as_of` -- no fixed N-window.
+
+    Identical math to performance_rating() except every qualifying
+    competition is included in the weighted average, not just the last N.
+
+    half_life_days defaults to 730 -- see analysis/05_half_life.ipynb /
+    report.md §5. That decision was made back when the formula still had an
+    N=10 window paired with it; notebook 07 re-checks it now that half-life
+    is the sole recency mechanism.
+
+    Returns None if the person has no qualifying competitions before `as_of`.
+    """
+    pairs = sorted(
+        ((d, cr) for d, cr in zip(dates, competition_ratings) if d <= as_of),
+        key=lambda t: t[0],
+    )
+    if not pairs:
+        return None
+
+    weights = [0.5 ** ((as_of - d).days / half_life_days) for d, _cr in pairs]
+    total_weight = sum(weights)
+    return sum(w * cr for w, (_d, cr) in zip(weights, pairs)) / total_weight
+
+
+def performance_score_timeseries(
+    competition_ratings_df_for_person: pd.DataFrame,
+    half_life_days: int = 730,
+) -> pd.DataFrame:
+    """RETIRED -- see performance_score()'s docstring above.
+
+    Performance Score (full career, no N-window) evaluated as-of each of
+    the person's own competition dates -- the performance_score() counterpart
+    to performance_rating_timeseries() below.
+
+    competition_ratings_df_for_person: rows for a single person_id, with
+    `date` and `competition_rating` columns, any order.
+    """
+    df = competition_ratings_df_for_person.sort_values("date").reset_index(drop=True)
+    dates = df["date"].dt.date.tolist()
+    ratings = df["competition_rating"].tolist()
+
+    out = []
+    for i, as_of in enumerate(dates):
+        ps = performance_score(ratings[: i + 1], dates[: i + 1], as_of, half_life_days=half_life_days)
+        out.append(ps)
+
+    df["performance_score"] = out
+    df["provisional"] = [is_provisional(i + 1) for i in range(len(df))]
+    return df
+
+
 def is_provisional(num_competitions: int) -> bool:
     """Fewer than 5 competitions -> provisional, regardless of the N setting."""
     return num_competitions < 5
@@ -410,8 +501,14 @@ def performance_rating_timeseries(
     n: int = 10,
     half_life_days: int = 730,
 ) -> pd.DataFrame:
-    """Performance Rating evaluated as-of each of the person's own competition
-    dates (i.e. "what was their rating right after each competition").
+    """RETIRED -- see performance_rating()'s docstring above. Note the name
+    collision: this function's output is NOT what CLAUDE.md now calls
+    "Performance Rating" (that's just the plain `competition_rating` column,
+    no aggregation) -- this is the old hard-window aggregate, kept for
+    notebooks 01-06's reproducibility only.
+
+    Evaluated as-of each of the person's own competition dates (i.e. "what
+    was their hard-window rating right after each competition").
 
     n defaults to 10 -- see analysis/04_n_parameter.ipynb / report.md §4.
     half_life_days defaults to 730 -- see analysis/05_half_life.ipynb / report.md §5.
