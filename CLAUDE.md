@@ -137,7 +137,8 @@ analysis/
   04_n_parameter.ipynb
   05_half_life.ipynb
   06_rating_distribution.ipynb
-  07_stability_check.ipynb
+  07_display_scale.ipynb
+  08_stability_check.ipynb
 ```
 
 `pipeline.py` contains all formula implementations (base score, round score, competition rating, career rating, performance rating). The notebooks import from it and focus purely on analysis — no formula logic is duplicated across notebooks.

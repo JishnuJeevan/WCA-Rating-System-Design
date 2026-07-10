@@ -439,3 +439,188 @@ pre-gap level rather than letting a single comeback result swing it as fast as
 (§4) — favor stability against the ordinary, often structural, irregularity of WCA
 competition schedules over maximum responsiveness to the single most recent result.
 Unlike N, half-life is not user-selectable, so this is a fixed system constant.
+
+## 6. Rating Distribution (`06_rating_distribution.ipynb`)
+
+`CLAUDE.md` asks whether the raw Career and Performance Rating numbers are
+human-readable for the website, and whether the two ratings behave differently across
+events. The spec's minimum bar is one comparison event beyond 3x3x3 (e.g. 2x2 or FMC);
+this analysis goes further and computes the full distribution — every competitor who
+has ever done the event, not a top-N slice — for **all 17 current WCA events**
+(everything in `WCA_export_events.tsv` with `rank < 900`, i.e. excluding the four
+deprecated events `333ft`, `333mbo`, `magic`, `mmagic`).
+
+### The typical competitor's raw rating is slightly negative, in every event
+
+The headline result was not anticipated going in: for 3x3x3, median Career Rating
+across all 280,123 competitors who have ever competed in the event is **-0.051**, and
+median Performance Rating is **-0.033**. This is not a 3x3x3 quirk — every one of the
+17 events has a Career Rating median that is negative or exactly zero (the three BLD
+events, `444bf`/`555bf`/`333mbf`, land on exactly 0 because a majority of their
+sparse, casual competitor base has DNF'd every attempt they've ever made, and
+`exclude` mode gives an all-DNF history a Career Rating of exactly 0).
+
+The mechanism is a direct, intended consequence of the formula, not a bug. `1/time` is
+convex: in any round, the few competitors *ahead* of you tend to be disproportionately
+fast, so they contribute outsized Base Scores to what gets subtracted (`sum_ahead`),
+while the more numerous competitors you beat are only mildly slower on average and
+contribute smaller Base Scores to what gets added (`sum_beaten`). The position at
+which Round Score breaks even is therefore *above* the field's position-median — a
+competitor needs to out-finish more than half the field by count to expect a
+nonnegative Round Score, not merely finish in the top half. Combined with the fact
+that 82.8% of all-time 3x3x3 competitors are provisional (fewer than 5 competitions,
+mostly casual one-off attendees who skew below the field average), the population-wide
+median lands slightly negative.
+
+### Career Rating gets *more* negative before it gets better
+
+Splitting 3x3x3 competitors by how many competitions they've attended surfaces a
+second, more counterintuitive pattern. Median Career Rating does not improve steadily
+with experience — it **worsens** from -0.03 (1 competition) to a trough of -0.29
+(10-19 competitions), and only turns positive at 50+ competitions (+1.42, though even
+there 37.8% of that group are still negative):
+
+| Competitions | n | Median Career Rating | Median Performance Rating | % negative Career Rating |
+|---|---|---|---|---|
+| 1 | 146,173 | -0.034 | -0.034 | 97.4% |
+| 2-4 | 85,852 | -0.086 | -0.035 | 94.4% |
+| 5-9 | 27,351 | -0.196 | -0.032 | 86.2% |
+| 10-19 | 12,681 | -0.288 | -0.021 | 72.9% |
+| 20-49 | 6,313 | -0.179 | -0.001 | 55.3% |
+| 50+ | 1,753 | +1.417 | +0.025 | 37.8% |
+
+The reason is mechanical: Career Rating is a cumulative **sum**, not an average, and
+a below-field-average competitor's typical single-competition contribution is itself
+negative (per the mechanism above). Attending more competitions without meaningfully
+improving doesn't dilute that contribution, it accumulates it, digging the running sum
+deeper. The eventual flip to positive at 50+ competitions reflects a strong selection
+effect: only 1,753 of 280,123 3x3x3 competitors have ever attended that many
+competitions, and persisting that long is itself evidence of a competitor who improved
+enough (or had enough standout results) to outweigh their earlier competitions.
+
+Performance Rating, by contrast, tells a clean story, because it's an average of the
+last N results rather than a lifetime sum: its median improves steadily and
+monotonically with experience across the same buckets (-0.034 -> -0.035 -> -0.032 ->
+-0.021 -> -0.001 -> +0.025). This matches intuition directly — Performance Rating
+reflects current skill level, and competitors still competing after dozens of
+competitions tend to have gotten faster.
+
+### Human readability
+
+Aside from the sign, the raw numbers are exactly the small, few-decimal figures
+`CLAUDE.md` was checking for: 3x3x3 Career Rating spans roughly -21 to +36 even at the
+extremes, Performance Rating roughly -1.2 to +0.5. Both display naturally at 2-3
+decimal places with no offset or multiplier needed. Both distributions are heavily
+right-skewed (confirmed via log-scaled histograms), consistent with most competitors
+attending only a handful of competitions while a small elite tail attends dozens.
+
+What the negative-median and worsening-before-improving results add is a **product/UX
+consideration, not a formula defect**: for the large majority of registered
+competitors, the honest, mathematically-correct Career Rating is a small negative
+number, and it can get *more* negative for a while even as a competitor keeps showing
+up and trying. That's the formula doing exactly what `CLAUDE.md` asks it to do
+("rewards both fast solving and finishing ahead of strong opponents") — a
+below-average result correctly nets negative, and a sum of below-average results
+correctly nets more negative — but a competitor watching their Career Rating drift
+further negative every time they compete is a real motivational/framing risk for the
+website. Candidate mitigations for the website build (not the formula): pair the raw
+rating with field-percentile context, lean on the "provisional" tag `CLAUDE.md`
+already specifies for the <5-competition group, and/or give Performance Rating (which
+tracks improvement cleanly) more visual prominence than Career Rating until a
+competitor has enough competitions for the cumulative sum to reflect their current
+level.
+
+### Cross-event scale comparison
+
+Computing the same distribution for all 17 current events confirms Career and
+Performance Rating are not comparable across events, and quantifies by how much.
+`CLAUDE.md`'s Base Score is `1 / effective_value`, and `effective_value` is a
+different physical quantity per event — centiseconds for every `time`-format event, a
+small integer move count for `333fm` (`number` format), and the WCA's encoded
+multi-blind score for `333mbf` (`multi` format, in the hundreds of millions to
+billions) — so the scale of `1/value`, and everything computed from it, was expected
+to shift accordingly.
+
+Because every event's median is negative or zero (previous section), medians can't be
+used for a cross-event magnitude comparison — there is nothing meaningful to take a
+ratio of. The `max` columns (the ceiling any real competitor has actually reached) are
+unambiguous and positive, so they're the right basis for comparing scale:
+
+| Event | Format | Competitors | Career Rating max | Performance Rating max |
+|---|---|---|---|---|
+| 222 | time | 184,368 | 64.04 | 1.102 |
+| 333 | time | 280,123 | 36.24 | 0.533 |
+| pyram | time | 127,864 | 27.71 | 0.626 |
+| 333fm | number | 16,238 | 25.25 | 0.834 |
+| skewb | time | 72,477 | 25.02 | 0.662 |
+| 333oh | time | 74,869 | 7.75 | 0.173 |
+| clock | time | 32,284 | 6.41 | 0.212 |
+| sq1 | time | 26,097 | 5.32 | 0.102 |
+| 444 | time | 87,860 | 5.02 | 0.102 |
+| 555 | time | 43,722 | 1.75 | 0.035 |
+| minx | time | 38,458 | 1.03 | 0.030 |
+| 333bf | time | 19,908 | 1.01 | 0.017 |
+| 666 | time | 18,828 | 0.41 | 0.011 |
+| 777 | time | 15,888 | 0.26 | 0.006 |
+| 444bf | time | 3,615 | 0.039 | 0.00085 |
+| 555bf | time | 2,151 | 0.010 | 0.00026 |
+| 333mbf | multi | 6,710 | 1.29e-6 | 4.24e-8 |
+
+`333mbf` is the extreme outlier: its Career/Performance Rating ceiling is roughly
+26-50 million times smaller than 2x2x2's (the widest event), a direct consequence of
+its encoded `effective_value` running to the hundreds of millions/billions. Even
+excluding `333mbf` entirely, the ceiling still spans about 4,000-6,300x between the
+widest (2x2x2) and narrowest (5x5x5 Blindfolded) remaining events — `333fm` sits at
+the opposite extreme from `333mbf` for the opposite reason (a small integer move count
+lands `1/value` an order of magnitude larger than any `time` event), and within
+ordinary `time` events the ceiling tracks each event's typical raw centisecond value
+(slower events like `777`/`555bf` score much smaller than fast, high-volume events
+like `pyram`/`skewb`/`222`). Competitor count also varies by two orders of magnitude
+across events (280k+ for 3x3x3 down to ~2,000 for 5x5x5 Blindfolded), compounding the
+raw-value effect on how large a well-attended round's summed Base Scores can get.
+
+### Decision
+
+No formula change for either finding. The per-event scale difference is exactly what
+`CLAUDE.md`'s "no normalization across events" rule already anticipates, and the
+negative-median/worsening-before-improving result is the formula correctly doing what
+`CLAUDE.md` asks it to do — penalizing a below-field-average result, and accumulating
+that penalty over a sum-based career metric, is intentional design, not a defect. Both
+findings translate into concrete requirements for the website build rather than the
+rating computation: (1) **per-event number formatting** — a single fixed decimal
+precision will not work for every event; `333mbf` needs many more decimal places (or a
+dedicated display multiplier) to avoid rendering as an indistinguishable string of
+zeros, and `333fm` can safely use fewer than `time` events — and (2) **careful framing
+of Career Rating for competitors still building experience**, since the honest,
+correctly-computed number can look and feel worse the more a moderately-experienced
+competitor participates, even without any change in their underlying skill.
+
+### Summary (plain language)
+
+1. **Career Rating starts negative and stays negative for most competitors, for a
+   long time.** It isn't about winning — it's a cumulative sum of how much
+   base-score-weight you finished ahead of versus behind, across every competition
+   you've ever attended. A competitor who is consistently below the field average
+   digs that sum deeper with every additional competition, rather than diluting it.
+   The median only crosses into positive territory around 50+ competitions, and even
+   there, 37.8% of that group are still negative — 50+ competitions is a strong
+   correlate of "long career with real improvement," not a guarantee of it.
+2. **Performance Rating is not simply positive "for good solvers"** — its median is
+   negative overall too, same as Career Rating. What's different is that it tracks
+   *current* form cleanly and monotonically as experience grows (-0.034 -> -0.001 ->
+   +0.025 across the same competition-count buckets), because it's an average of
+   recent results rather than a lifetime sum. A competitor who has become decent can
+   have a strongly positive Performance Rating while their Career Rating is still
+   deeply negative from years of earlier results — the two numbers are correctly
+   answering different questions ("how good are you right now" vs. "what have you
+   accumulated over your whole career"), per `CLAUDE.md`'s original design intent.
+3. **There is no standard scale across events, and it's not just "some events take
+   longer than others."** Ordinary timed events alone span about two orders of
+   magnitude for exactly that reason (2x2x2 solves in seconds, 7x7x7 in minutes), but
+   the two true extremes are structural: `333fm` scores by move count instead of time
+   (pushing its scale larger than any timed event), and `333mbf` scores by the WCA's
+   encoded multi-blind value in the hundreds of millions to billions (pushing its
+   scale tens of millions of times smaller than everything else). The underlying
+   driver is that different events feed three fundamentally different kinds of raw
+   numbers into the same `1/value` formula — time, move count, and encoded score —
+   not merely "faster vs. slower."

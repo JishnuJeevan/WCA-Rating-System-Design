@@ -89,6 +89,58 @@ def load_results_for_event(data_dir: Path | str, event_id: str, chunksize: int =
     return pd.concat(chunks, ignore_index=True)
 
 
+def load_results_for_events(
+    data_dir: Path | str, event_ids: list[str], chunksize: int = 500_000
+) -> dict[str, pd.DataFrame]:
+    """Like load_results_for_event, but for many events in a single pass over results.tsv.
+
+    Reading the ~600MB file once and splitting by event_id in memory is much
+    cheaper than calling load_results_for_event once per event (one full file
+    scan per call) when an analysis needs many/all events at once.
+    """
+    data_dir = Path(data_dir)
+    path = data_dir / "WCA_export_results.tsv"
+    wanted = set(event_ids)
+
+    buckets: dict[str, list[pd.DataFrame]] = {e: [] for e in event_ids}
+    for chunk in pd.read_csv(
+        path,
+        sep="\t",
+        usecols=RESULTS_COLUMNS,
+        dtype={
+            "id": "int64",
+            "pos": "int32",
+            "best": "int64",
+            "average": "int64",
+            "competition_id": "string",
+            "round_type_id": "string",
+            "event_id": "string",
+            "person_id": "string",
+            "format_id": "string",
+        },
+        chunksize=chunksize,
+    ):
+        for event_id, sub in chunk[chunk["event_id"].isin(wanted)].groupby("event_id", sort=False):
+            buckets[event_id].append(sub)
+
+    return {
+        e: pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=RESULTS_COLUMNS)
+        for e, frames in buckets.items()
+    }
+
+
+def load_events_with_dates(data_dir: Path | str, event_ids: list[str]) -> dict[str, pd.DataFrame]:
+    """Convenience: load_results_for_events, joined to competition dates and sorted
+    chronologically, per event -- the multi-event counterpart to load_event_with_dates."""
+    results_by_event = load_results_for_events(data_dir, event_ids)
+    comp_dates = load_competition_dates(data_dir)
+    out = {}
+    for event_id, results in results_by_event.items():
+        merged = results.merge(comp_dates, on="competition_id", how="left")
+        out[event_id] = merged.sort_values(["date", "competition_id", "round_type_id"]).reset_index(drop=True)
+    return out
+
+
 def load_competition_dates(data_dir: Path | str) -> pd.DataFrame:
     """Load competition_id -> date, for chronological sorting and half-life weighting."""
     data_dir = Path(data_dir)
