@@ -9,6 +9,12 @@
 #   Performance Rating = half-life-weighted, normalized average of the last N
 #                         Competition Ratings
 #
+# Naming note: CLAUDE.md now calls this "Performance Score" (private, personal
+# form indicator) to distinguish it from "Live Rating" (public, recency/activity
+# -aware standing, designed in 07_performance_recency.ipynb). The functions below
+# keep their original `performance_rating` names to avoid breaking notebooks
+# 01-06, which already call them — the formula itself is unchanged either way.
+#
 # Only `results.tsv` (average/best/pos) and `competitions.tsv` (dates) are
 # needed — `result_attempts.tsv` is not used, since Base Score is computed
 # from the already-aggregated average/best columns.
@@ -353,10 +359,19 @@ def performance_rating(
     """Half-life-weighted, normalized average of the last N Competition Ratings
     at or before `as_of`.
 
-    n defaults to 10 -- see analysis/04_n_parameter.ipynb / report.md §4. N=5
-    proved too volatile (a top-100-world competitor could rank dead last off an
-    ordinary short cold streak); N=10 resolves most of that instability while
-    tracking N=20 closely. All of 5/10/20 remain valid, user-selectable values.
+    n defaults to 10 here for backwards compatibility with notebooks 01-06,
+    which already call this with n=10 -- see analysis/04_n_parameter.ipynb /
+    report.md §4 for that original finding (N=10 beat N=5 under a hard-window
+    approach; still valid documentation, no longer the shipped mechanism).
+
+    CLAUDE.md's Performance Score has since moved to a hard-window-free design:
+    half-life weighting over full career history, no N cutoff at all (pass a
+    very large n, e.g. n=100_000, to get that behavior from this same function
+    -- see CLAUDE.md's Performance Score section for why: a hard N-window
+    produces a "cliff-edge" artifact when a strong result ages out in one step).
+    This function's default of n=10 has NOT been updated to match -- any new
+    notebook (07+) computing the shipped Performance Score should pass an
+    explicitly large n, not rely on this default.
 
     half_life_days defaults to 730 (fixed, not user-selectable) -- see
     analysis/05_half_life.ipynb / report.md §5. 365 vs 730 barely affects

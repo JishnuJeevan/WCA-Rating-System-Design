@@ -98,7 +98,7 @@ further testing.
 ## 2. Competition Strength Check (`02_competition_strength.ipynb`)
 
 Competition Rating is the unit of accumulation for both Career Rating (cumulative
-sum) and Performance Rating (weighted average of the last N). If a Competition
+sum) and Performance Score (weighted average of the last N). If a Competition
 Rating from Worlds doesn't outweigh one from a small local, both ratings are broken
 at the source, so this is the load-bearing assumption checked before analyzing N,
 half-life, or the rating distribution.
@@ -164,10 +164,12 @@ relative to a larger, slower one.
 
 ## 3. Rating Farming Check (`03_rating_farming.ipynb`)
 
-Career Rating is a cumulative sum that never decreases, so it is inherently biased
-toward competitors who compete more often. This analysis checks whether that bias is
+Career Rating is a cumulative running total (it can dip after a below-average
+competition, but has no upper bound — see `report.md` §6 for where this is confirmed
+empirically), so it is inherently biased toward competitors who compete more often.
+This analysis checks whether that bias is
 *exploitable* — whether a competition history dominated by many small, weak-field
-local competitions can inflate Career Rating unrealistically. Performance Rating is
+local competitions can inflate Career Rating unrealistically. Performance Score is
 out of scope here: it only looks at the last N competitions with decay weighting, so
 old small competitions fall out of its window and cannot affect it the same way.
 
@@ -261,18 +263,19 @@ at the more realistic ≤50 threshold their small-comp counts are actually close
 drive the gap, not small-competition attendance either way — raw frequency doesn't
 track field-size exposure, and neither threshold changes that conclusion.
 
-This pair also gives a real illustration of Career Rating and Performance Rating
+This pair also gives a real illustration of Career Rating and Performance Score
 correctly diverging (`CLAUDE.md`'s "rewards longevity" vs. "rewards recent form"
-distinction): their most recent Performance Ratings (N=5, half-life=365) overlap —
+distinction): their most recent Performance Scores (N=5, half-life=365) overlap —
 Ryan's last five readings run 0.108–0.227, Feliks's run 0.146–0.268 — consistent with
-their near-identical current PBs and world ranks. Performance Rating correctly shows
+their near-identical current PBs and world ranks. Performance Score correctly shows
 them as roughly even *right now*, while Career Rating correctly favors Feliks for his
 much larger accumulated competitive output. Neither number contradicts the other; they
 answer different questions.
 
 ### Decision
 
-No formula change. Career Rating's "never decreases" property is inherently biased
+No formula change. Career Rating's cumulative, unbounded-ceiling design (it can dip
+after a bad competition, but never hits an upper cap) is inherently biased
 toward competing more, as expected and documented in `CLAUDE.md`, but that bias is
 not exploitable in practice: the per-competition reward scales with field strength
 strongly enough (consistent with the competition strength check in §2 above) that
@@ -290,7 +293,7 @@ their Career Rating simply reflects the competitions genuinely available to them
 
 ## 4. N Parameter Test (`04_n_parameter.ipynb`)
 
-Performance Rating is a half-life-weighted, normalized average of a competitor's last
+Performance Score is a half-life-weighted, normalized average of a competitor's last
 N Competition Ratings, where N (5, 10, or 20) is a user-selectable website setting.
 `CLAUDE.md` asked whether the top-100 3x3x3 ranking order is stable across N — if so,
 default to N=5 for simplicity. Half-life is a separate open parameter (§5); this
@@ -300,7 +303,7 @@ only variable under test.
 ### Setup
 
 Using the same top-100-by-current-world-rank universe as §3 (`WCA_export_ranks_average.tsv`,
-event `333`) — 101 competitors after ties at rank 100 — Performance Rating was computed
+event `333`) — 101 competitors after ties at rank 100 — Performance Score was computed
 for every competitor as of a single shared snapshot date (2026-06-27, the latest 3x3x3
 competition in the dataset), under N=5, N=10, and N=20. Nearly everyone has enough
 history for the comparison to be meaningful: all 101 have ≥5 competitions banked, 99
@@ -349,9 +352,28 @@ fill its window. All three values remain available as an explicit user-selectabl
 setting on the website per `CLAUDE.md`; this decision only concerns the initial
 default shown to users.
 
+### Addendum: this decision has since been superseded
+
+Post-`06`, real-data testing (in-chat, not a formal notebook re-run) found that a
+hard N-window of *any* size — 5, 10, or 20 — produces a "cliff-edge" artifact: a
+strong result contributes full (decayed) weight right up until it is the
+(N+1)-th-most-recent competition, then vanishes entirely in one step, even with zero
+actual change in a competitor's results. Concretely: Yiheng Wang's Performance Score
+peaked at 0.463 immediately after winning WC2025, then cliffed to 0.154 — a 59%
+single-step drop — the moment WC2025 aged out of his N=10 window, despite winning
+every competition before and after with no decline. Performance Score has since been
+redefined to drop the hard N-window entirely, using half-life weighting over full
+career history instead (see `CLAUDE.md`'s Performance Score section). This also
+correlates better with true current standing: spot-checked against a top-30-by-
+official-world-rank cohort, Spearman ρ against official world rank rose from 0.145
+(N=10) to 0.358 (full-career half-life). **N-selectability (5/10/20) is retired** —
+there is no longer an N to choose on the website. The finding above (N=10 beat N=5
+under the old hard-window design) remains accurate as a record of why that design
+was unstable; it just no longer describes the shipped mechanism.
+
 ## 5. Half-Life Parameter Test (`05_half_life.ipynb`)
 
-Performance Rating weights each Competition Rating in the last-N window by
+Performance Score weights each Competition Rating in the last-N window by
 `0.5 ^ (days_since_competition / half_life_days)`. Unlike N, `half_life_days` is not
 a user-selectable website setting — `CLAUDE.md` calls for a single fixed value,
 either 365 or 730. N is held fixed at 10 (§4) throughout this analysis.
@@ -376,7 +398,7 @@ intended candidates, 365 and 730, rather than importing SCR's constant.
 ### Aggregate ranking stability is high either way
 
 Across the same top-100-by-world-rank 3x3x3 universe used in §3–§4 (101 competitors
-after ties), Performance Rating (N=10) was computed under `half_life_days=365` and
+after ties), Performance Score (N=10) was computed under `half_life_days=365` and
 `half_life_days=730`:
 
 | Comparison | Top-10 overlap | Spearman rank correlation | Mean \|rank shift\| (max) |
@@ -387,7 +409,7 @@ after ties), Performance Rating (N=10) was computed under `half_life_days=365` a
 Half-life is a far gentler lever than N for this population. Most top-100 competitors
 compete often enough that their last-10-competition window is tightly clustered in
 time — e.g. Yiheng Wang (world rank #1), whose last 10 competitions span just 59
-days, shows only a 0.84% relative difference in Performance Rating between the two
+days, shows only a 0.84% relative difference in Performance Score between the two
 half-lives.
 
 ### Sensitivity concentrates in sparsely-competing histories
@@ -397,7 +419,7 @@ calendar time, the two half-lives diverge more (confirmed by a clear positive
 correlation between window span and relative HL sensitivity across the group).
 **Yezhen Han** (world rank #49) illustrates this concretely: inactive for 881 days
 (~2.4 years) as of the snapshot date, with a last-10-window spanning 1561 days, their
-Performance Rating differs by 14.2% between the two half-lives — enough to swing
+Performance Score differs by 14.2% between the two half-lives — enough to swing
 their rank from 2nd to 8th in the group. Because their strongest results came right
 before they stopped competing, the shorter half-life (365) weights those more
 heavily relative to older results in the same window, producing a higher frozen
@@ -407,7 +429,7 @@ full multi-year window.
 This also confirms a property of the formula itself: normalized weighting means
 extending the evaluation date past a competitor's last competition multiplies every
 weight in their window by the same constant, which cancels out of the weighted
-average. Performance Rating is therefore mathematically frozen the instant someone
+average. Performance Score is therefore mathematically frozen the instant someone
 stops competing — verified directly for all 101 top-100 competitors (0 mismatches
 across 202 checks comparing evaluation at a shared snapshot date vs. each person's
 own last competition date). The half-life choice only affects *which* frozen value a
@@ -442,7 +464,7 @@ Unlike N, half-life is not user-selectable, so this is a fixed system constant.
 
 ## 6. Rating Distribution (`06_rating_distribution.ipynb`)
 
-`CLAUDE.md` asks whether the raw Career and Performance Rating numbers are
+`CLAUDE.md` asks whether the raw Career and Performance Score numbers are
 human-readable for the website, and whether the two ratings behave differently across
 events. The spec's minimum bar is one comparison event beyond 3x3x3 (e.g. 2x2 or FMC);
 this analysis goes further and computes the full distribution — every competitor who
@@ -454,7 +476,7 @@ deprecated events `333ft`, `333mbo`, `magic`, `mmagic`).
 
 The headline result was not anticipated going in: for 3x3x3, median Career Rating
 across all 280,123 competitors who have ever competed in the event is **-0.051**, and
-median Performance Rating is **-0.033**. This is not a 3x3x3 quirk — every one of the
+median Performance Score is **-0.033**. This is not a 3x3x3 quirk — every one of the
 17 events has a Career Rating median that is negative or exactly zero (the three BLD
 events, `444bf`/`555bf`/`333mbf`, land on exactly 0 because a majority of their
 sparse, casual competitor base has DNF'd every attempt they've ever made, and
@@ -480,7 +502,7 @@ with experience — it **worsens** from -0.03 (1 competition) to a trough of -0.
 (10-19 competitions), and only turns positive at 50+ competitions (+1.42, though even
 there 37.8% of that group are still negative):
 
-| Competitions | n | Median Career Rating | Median Performance Rating | % negative Career Rating |
+| Competitions | n | Median Career Rating | Median Performance Score | % negative Career Rating |
 |---|---|---|---|---|
 | 1 | 146,173 | -0.034 | -0.034 | 97.4% |
 | 2-4 | 85,852 | -0.086 | -0.035 | 94.4% |
@@ -498,10 +520,10 @@ effect: only 1,753 of 280,123 3x3x3 competitors have ever attended that many
 competitions, and persisting that long is itself evidence of a competitor who improved
 enough (or had enough standout results) to outweigh their earlier competitions.
 
-Performance Rating, by contrast, tells a clean story, because it's an average of the
+Performance Score, by contrast, tells a clean story, because it's an average of the
 last N results rather than a lifetime sum: its median improves steadily and
 monotonically with experience across the same buckets (-0.034 -> -0.035 -> -0.032 ->
--0.021 -> -0.001 -> +0.025). This matches intuition directly — Performance Rating
+-0.021 -> -0.001 -> +0.025). This matches intuition directly — Performance Score
 reflects current skill level, and competitors still competing after dozens of
 competitions tend to have gotten faster.
 
@@ -509,7 +531,7 @@ competitions tend to have gotten faster.
 
 Aside from the sign, the raw numbers are exactly the small, few-decimal figures
 `CLAUDE.md` was checking for: 3x3x3 Career Rating spans roughly -21 to +36 even at the
-extremes, Performance Rating roughly -1.2 to +0.5. Both display naturally at 2-3
+extremes, Performance Score roughly -1.2 to +0.5. Both display naturally at 2-3
 decimal places with no offset or multiplier needed. Both distributions are heavily
 right-skewed (confirmed via log-scaled histograms), consistent with most competitors
 attending only a handful of competitions while a small elite tail attends dozens.
@@ -525,7 +547,7 @@ correctly nets more negative — but a competitor watching their Career Rating d
 further negative every time they compete is a real motivational/framing risk for the
 website. Candidate mitigations for the website build (not the formula): pair the raw
 rating with field-percentile context, lean on the "provisional" tag `CLAUDE.md`
-already specifies for the <5-competition group, and/or give Performance Rating (which
+already specifies for the <5-competition group, and/or give Performance Score (which
 tracks improvement cleanly) more visual prominence than Career Rating until a
 competitor has enough competitions for the cumulative sum to reflect their current
 level.
@@ -533,7 +555,7 @@ level.
 ### Cross-event scale comparison
 
 Computing the same distribution for all 17 current events confirms Career and
-Performance Rating are not comparable across events, and quantifies by how much.
+Performance Score are not comparable across events, and quantifies by how much.
 `CLAUDE.md`'s Base Score is `1 / effective_value`, and `effective_value` is a
 different physical quantity per event — centiseconds for every `time`-format event, a
 small integer move count for `333fm` (`number` format), and the WCA's encoded
@@ -546,7 +568,7 @@ used for a cross-event magnitude comparison — there is nothing meaningful to t
 ratio of. The `max` columns (the ceiling any real competitor has actually reached) are
 unambiguous and positive, so they're the right basis for comparing scale:
 
-| Event | Format | Competitors | Career Rating max | Performance Rating max |
+| Event | Format | Competitors | Career Rating max | Performance Score max |
 |---|---|---|---|---|
 | 222 | time | 184,368 | 64.04 | 1.102 |
 | 333 | time | 280,123 | 36.24 | 0.533 |
@@ -566,7 +588,7 @@ unambiguous and positive, so they're the right basis for comparing scale:
 | 555bf | time | 2,151 | 0.010 | 0.00026 |
 | 333mbf | multi | 6,710 | 1.29e-6 | 4.24e-8 |
 
-`333mbf` is the extreme outlier: its Career/Performance Rating ceiling is roughly
+`333mbf` is the extreme outlier: its Career/Performance Score ceiling is roughly
 26-50 million times smaller than 2x2x2's (the widest event), a direct consequence of
 its encoded `effective_value` running to the hundreds of millions/billions. Even
 excluding `333mbf` entirely, the ceiling still spans about 4,000-6,300x between the
@@ -605,12 +627,12 @@ competitor participates, even without any change in their underlying skill.
    The median only crosses into positive territory around 50+ competitions, and even
    there, 37.8% of that group are still negative — 50+ competitions is a strong
    correlate of "long career with real improvement," not a guarantee of it.
-2. **Performance Rating is not simply positive "for good solvers"** — its median is
+2. **Performance Score is not simply positive "for good solvers"** — its median is
    negative overall too, same as Career Rating. What's different is that it tracks
    *current* form cleanly and monotonically as experience grows (-0.034 -> -0.001 ->
    +0.025 across the same competition-count buckets), because it's an average of
    recent results rather than a lifetime sum. A competitor who has become decent can
-   have a strongly positive Performance Rating while their Career Rating is still
+   have a strongly positive Performance Score while their Career Rating is still
    deeply negative from years of earlier results — the two numbers are correctly
    answering different questions ("how good are you right now" vs. "what have you
    accumulated over your whole career"), per `CLAUDE.md`'s original design intent.

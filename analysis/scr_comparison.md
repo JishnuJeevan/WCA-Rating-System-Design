@@ -58,8 +58,8 @@ SCR (Speedcube Ratings, designed by James Macdiarmid) rates competitors per even
 - **No WR dependency** — formulas never reference the world record; scores don't shift when WRs are broken
 - **DNF handling is first-class** — explicitly tested (notebook 01) before finalizing; configurable approach
 - **Covers all competitors**, not just top 100
-- **Separates Career Rating (longevity) and Performance Rating (recent form)** — two distinct questions answered separately rather than collapsed into one number
-- **No inactivity penalty** — Performance Rating freezes until the competitor attends another competition; past performance is not un-done by absence
+- **Separates Career Rating (longevity) and Performance Score (recent form)** — two distinct questions answered separately rather than collapsed into one number
+- **No inactivity penalty** — Performance Score freezes until the competitor attends another competition; past performance is not un-done by absence
 
 ---
 
