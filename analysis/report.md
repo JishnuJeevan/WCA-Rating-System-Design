@@ -885,49 +885,43 @@ standings for a fuller, probabilistic one. `09_stability_check.ipynb`, originall
 planned to test how sensitive a half-life-weighted Performance Score is to one bad
 competition, is no longer applicable — there is no longer an aggregated, decaying
 number for a bad result to destabilize — and has been dropped from the analysis plan.
-`08_display_scale.ipynb` remains relevant, now covering both Career Rating and
-per-competition Performance Rating.
+## 8. Display Scale (`08_display_scale.ipynb` — resolved in-chat, documented as a note in the notebook rather than a full analysis)
 
-## 10. Swiss / Round-Robin Comparison (`10_swiss_comparison.ipynb`) — planned, not yet executed
+**Decision: show the raw Career Rating / Performance Rating number as-is.** No
+`display = raw * scale_e + offset_e` linear transform, no `BASE`/`UNIT` constants, no
+conversion to whole numbers.
 
-Follow-up to §7's addendum, raised directly by the "why doesn't chess-style rating
-transfer here" discussion: cubing rounds are a single ranked field, not pairwise
-matches, so Round Score sums against everyone in the round rather than a small,
-skill-matched set of opponents the way chess Swiss/round-robin pairing does. With
-WCA's Head-to-Head format now existing, the natural next question is whether
-something Swiss-like is actually usable in cubing.
+This resolves both open questions §6 raised, by taking the simplest option already on
+the table for each rather than a new mechanism:
 
-**Real-world precedent (checked 2026-07-10):** no cubing organization runs Swiss or
-round-robin pairing. Monkey League (16-competitor single-elimination bracket) and the
-Premier Speedcubing League (double-elimination bracket) are the closest existing
-head-to-head formats, and both are elimination brackets, not Swiss. No evidence found
-of a GAN-run Swiss/round-robin event.
+- **Bottom (negative values)**: shown honestly, unsoftened (the plus/minus-style
+  option) rather than re-centered against an Elo-style baseline. `06` found the
+  lowest Career Ratings belong to some of the dataset's most dedicated, longest-
+  tenured competitors (e.g. Chris Martin, 277 competitions), not casual one-off
+  beginners — raw display keeps that honest rather than obscuring it.
+- **Top (growth rate)**: linear and unbounded, same as the raw number already is —
+  no soft compression. An all-time-great career can show an arbitrarily large
+  number, the same way a lifetime point/XP total would.
 
-**Logistics finding:** for a 60-person field on 10 head-to-head tables (20
-competitors per heat, 3 heats to cycle the field through one round), Swiss needs
-~7 rounds x 3 heats = 21 sequential heats — pairing for round *R*+1 can't be computed
-until round *R*'s results are fully in, which caps concurrency at the head-to-head
-table count for the whole event, and Swiss doesn't eliminate anyone, so the full
-field plays every round. WCA's own format for the same 60 people runs 3 rounds with
-no pairing dependency (a round's wall-clock time scales with total stations, not
-head-to-head tables) and shrinks the field each round via elimination. Round-robin
-(C(60,2) = 1,770 matches for 60 people) doesn't need discussion beyond that number.
-**Conclusion: not practically deployable at real WCA competition scale** — a WCA
-weekend runs 5-15 different events, where a chess Swiss tournament typically *is*
-the whole event.
+The one real formatting need that survives this decision is **per-event decimal
+precision**, not a scale transform. §6's cross-event table found raw magnitude spans
+roughly 26-50 million× between events — `333mbf`'s Career Rating ceiling is `~1.29e-6`
+(its encoded-value `effective_value` runs to the hundreds of millions/billions) versus
+`64.04` for `222` — so a single fixed decimal-place count won't render every event
+legibly; `333mbf` (and to a lesser extent `444bf`/`555bf`) needs either many more
+decimal places or scientific notation to avoid rendering as `0.000`. Ordinary
+`time`-format events and `333fm` are already comfortably readable at 2-3 decimal
+places with the raw numbers §6 already reported (e.g. `-0.051`, `36.24`, `1.102`) —
+no formatting work needed there.
 
-**Why this notebook exists anyway:** feasibility and "would it produce a
-meaningfully different ranking" are separate questions. Notebook 10 is scoped to
-answer the second one empirically — simulate Swiss-style standings against the same
-real competition data and Spearman-correlate against both the real official WCA
-ranking and this project's own Round-Score-based ranking, across multiple
-competitions rather than a single anecdote. Full planned methodology (target
-competitions, pairing algorithm, the open deterministic-replay-vs-Monte-Carlo
-match-resolution decision, tiebreak rule) is recorded in the notebook itself.
-
-**Status as of 2026-07-10: planning only, no code written, nothing executed.**
-Whatever the eventual correlation result is, this stays a research/report finding —
-it does not reopen this project's shipped scope (Career Rating + Performance Rating,
-no leaderboard, no chess-style rating; see the Project Overview scope note in
-`CLAUDE.md`). This section will be replaced with real findings once the notebook is
-run.
+**Why no real-data pipeline run**: unlike §1-§7, this question didn't need new
+real-data validation — `06_rating_distribution.ipynb` already computed the
+min/max/median figures needed to see the cross-event magnitude spread, and "don't
+transform the number" has no parameters to calibrate or behavior to backtest against
+real data. `08_display_scale.ipynb` documents the decision directly as a markdown
+note, plus a small illustrative code cell that derives a suggested per-event decimal
+count from `06`'s already-published max-value table (no data reload). With the
+project wrapping up (see `CLAUDE.md`'s Project Overview scope note), that was enough
+— no need to re-run the full pipeline for a non-transform decision.
+`10_swiss_comparison.ipynb`'s planning content, added the same day, was removed for
+the same reason — out of scope for this project, not a gap left to fill later.
