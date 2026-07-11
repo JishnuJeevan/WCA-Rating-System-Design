@@ -1,6 +1,6 @@
 # Memory Index
 
-- [WCA Rating System Project](project_wca_rating.md) — Phase 1 analysis COMPLETE (2026-07-11, all 9 notebooks resolved); ships Career Rating + per-event Performance Rating only, no leaderboard ever; next up is Phase 2 (website)
+- [WCA Rating System Project](project_wca_rating.md) — Phase 1 COMPLETE, project PAUSED by user 2026-07-11 (ratings didn't do what they wanted); unshipped `prototype/website_preview.ipynb` built for a look before deciding on Phase 2
 - [Analysis Notebook Convention](feedback_analysis_notebooks.md) — Findings cell + report.md section + check off steps/todo.md after each analysis; note-only exception when there's nothing data-dependent to test
 - [Prefer Real Data](feedback_prefer_real_data.md) — search for real competitors/competitions matching a scenario before building synthetic data in analysis notebooks
 - [Real Competitor Framing](feedback_real_competitor_framing.md) — check for structural/regional explanations before labeling a real competitor's data pattern unflatteringly (e.g. "farmer")
