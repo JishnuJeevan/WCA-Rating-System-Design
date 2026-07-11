@@ -9,9 +9,9 @@ This is a greenfield implementation project to build a WCA Performance Rating Sy
 
 **Why:** Measure competition performance (not Elo-style skill) — "how well did this competitor perform relative to everyone else in this competition?"
 
-**Current status:** `pipeline.py` is written and validated against real WCA data. Notebooks 01-07 are complete, executed, and their decisions are locked into CLAUDE.md/report.md. Notebook 08 (`08_display_scale.ipynb`) is next — an empty scaffold. Notebook 09 (`09_stability_check.ipynb`) is **retired**, not just pending — see below for why.
+**Current status (2026-07-11): Phase 1 analysis is complete.** `pipeline.py` is written and validated against real WCA data. Notebooks 01-07 are complete, executed, decisions locked into CLAUDE.md/report.md. Notebook 08 (`08_display_scale.ipynb`) is resolved — see "Display scale decision" below. Notebook 09 (`09_stability_check.ipynb`) is **retired**, reconsidered once and reconfirmed — see "Notebook 09 reconsidered" below. A stray notebook 10 (Swiss/round-robin comparison) was added, then removed the same review cycle as out of scope — see [[feedback_scope_discipline]].
 
-**How to apply:** All formulas and decisions are in CLAUDE.md — treat it as the source of truth over this memory file if they ever disagree. When resuming, continue with notebook 08 (display scale) — nothing else is open in Phase 1. See [[feedback_prefer_real_data]] before reaching for synthetic/constructed data in it.
+**How to apply:** All formulas and decisions are in CLAUDE.md — treat it as the source of truth over this memory file if they ever disagree. Phase 1 has nothing left open. When resuming, the next work is **Phase 2 (website)** — see `steps/todo.md`'s Phase 2 section for the two-rating (not three) architecture and the required "why there's no leaderboard" messaging. See [[feedback_prefer_real_data]] before reaching for synthetic/constructed data in any future analysis work, and [[feedback_scope_discipline]] before adding a new notebook/feature to this project.
 
 ## THE BIG DECISION (2026-07-10): aggregation is retired, this project ships two ratings, no leaderboard
 
@@ -61,8 +61,8 @@ This supersedes everything below about "Performance Score" — read this first. 
 5. ~~**half_life_days**~~ — **Resolved, then moot**: 730 was the right constant while there was still a half-life formula (notebook 05). There is no half-life parameter in the shipped system anymore.
 6. ~~**Rating distribution**~~ — **Resolved** (notebook 06): values are human-readable, but median is negative in every one of the 17 events, and per-event scale varies wildly (`333mbf` ~26-50M× smaller than 2x2x2). Feeds directly into notebook 08 (display scale).
 7. ~~**Performance Score formula validation**~~ — **Resolved, then superseded same day** (notebook 07): confirmed full-career half-life weighting as shipped, then found hours later to have the same flaw as what it replaced. See THE BIG DECISION and "Notebook 07 results" above.
-8. **Display scale** — open, `08_display_scale.ipynb`. Only remaining open item in Phase 1.
-9. ~~**Stability check**~~ — **Retired**, not just deprioritized. Nothing left to test stability of once Performance Rating has no aggregation.
+8. ~~**Display scale**~~ — **Resolved** (notebook 08, 2026-07-11, no real-data pipeline run needed): show raw Career/Performance Rating values as-is, no `scale_e`/`offset_e` transform. See "Display scale decision" below.
+9. ~~**Stability check**~~ — **Retired**, reconsidered once (2026-07-11) and reconfirmed. Nothing left to test stability of once Performance Rating has no aggregation. See "Notebook 09 reconsidered" below and [[feedback_scope_discipline]].
 
 ## DNF handling decision (notebook 01, resolved)
 
@@ -124,6 +124,26 @@ Values are human-readable: 3x3x3 Career Rating spans roughly -21 to +36 even at 
 
 **Decision**: no formula change; both findings (negative-median framing, per-event scale mismatch) become website display/framing requirements for notebook 08. Full write-up in `report.md` §6, notebook is `analysis/06_rating_distribution.ipynb`.
 
+## Display scale decision (notebook 08, resolved 2026-07-11 — documented as a note, no full pipeline run)
+
+**Decision: show the raw Career Rating / Performance Rating number as-is.** No `scale_e`/`offset_e` linear transform, no `BASE`/`UNIT` constants, no whole-number conversion. This closes both open questions `06` raised, by taking the simplest option already on the table for each: negative values shown honestly/unsoftened (not Elo-recentered — `06` found the lowest Career Ratings belong to some of the most dedicated, longest-tenured competitors, e.g. Chris Martin, 277 comps, not casual beginners), and growth stays linear/unbounded (no top-end compression).
+
+The one real formatting need that survives: **per-event decimal precision**, not scaling — `333mbf`'s ~1.29e-6 ceiling vs. `222`'s ~64.04 means a fixed decimal count won't render every event legibly. `08_display_scale.ipynb` includes a small illustrative `suggested_decimals()` snippet built directly on `06`'s already-published max-value table (no data reload, no pipeline re-run) — anchors ~3 significant figures per event's known max.
+
+Why no full pipeline run: unlike 01-07, this had no parameters to calibrate or behavior to backtest against real data — `06` already had everything needed. First time in this project a notebook was resolved as a documentation note instead of an executed analysis; see [[feedback_scope_discipline]] for the general principle this established.
+
+Also caught and fixed along the way: the notebook's `source` cells were initially written with literal `\n` (backslash-n text) instead of real line breaks via the NotebookEdit tool, rendering as one unbroken line per cell. Rebuilt via a script writing proper nbformat JSON (list-of-lines `source`, real newlines) instead of relying on NotebookEdit's `new_source` string escaping.
+
+## Notebook 09 reconsidered (2026-07-11) — retirement reconfirmed, not written up
+
+User proposed reviving `09_stability_check.ipynb` using a real case: Juliette Sébastien (2014SEBA01), DNF-eliminated in the Euro2024 **Semi Final** (not "second round" as first described — she actually placed 37th/490 in the real Second round; the DNF/123rd-of-125/elimination was in round_type_id `3`, Semi Final). Real pipeline pull (full 3x3x3 event, `load_event_with_dates` + `compute_all_round_scores` + `compute_competition_ratings` + `compute_career_ratings`, filtered to her) found:
+
+- Her Euro2024 Competition Rating was **+1.12** (net positive, one of her best-ever single competitions) despite the Semi Final DNF — because Round Score is summed **per round**: Round 1 (+0.873, beat ~1112/1118), Round 2 (+0.402, beat ~453/490), Semi Final DNF (-0.151). The bad round didn't retroactively poison the rounds she'd already banked at the same competition.
+- Her Career Rating shows **no dip at all** through Euro2024 (20.019 → 21.143 → 21.428, straight climb).
+- Across her whole 192-competition, 12-year career, only **2** competitions were ever net-negative — both from 2014-2015, nothing since. No recent "bad competition causes a dip" example exists in her data at all.
+
+User's conclusion, which is correct and is the actual reason to keep 09 retired: "Multiple negative scores will affect ratings. You don't need analysis to show that" — Career Rating is a plain cumulative sum, so this is arithmetic, not an empirical property to validate. The old notebook 9 only made sense when Performance Score was a half-life-weighted aggregate with genuine decay/recovery interactions to test; a running sum has none of that. **Per the user's explicit request, none of this (the Juliette numbers, the round-level finding, the reconfirmation) was written into `report.md` or the notebook** — it lives only here, so a future session doesn't repeat the same pull. See [[feedback_scope_discipline]] for the general lesson.
+
 ## Resolved design decisions
 
 - **333mbf Base Score**: use 1/encoded_value as-is. The WCA encoding guarantees smaller value = better result, so the formula works identically to all other events.
@@ -147,9 +167,10 @@ analysis/
   05_half_life.ipynb            # Done — executed, findings cell + report.md §5 written
   06_rating_distribution.ipynb  # Done — executed, findings cell + report.md §6 written
   07_performance_recency.ipynb  # Done — executed 2026-07-10, findings cell + report.md §7 written + a further addendum cell recording same-day supersession
-  08_display_scale.ipynb        # Empty scaffold — only remaining open item
-  09_stability_check.ipynb      # RETIRED — nothing left to test, see THE BIG DECISION
-  report.md                     # Paper-ready write-up, one section per analysis — §1-§7 written, §7 has a long addendum
+  08_display_scale.ipynb        # Done — resolved as a documentation note (no full pipeline run), findings cell + report.md §8 written
+  09_stability_check.ipynb      # RETIRED — nothing left to test, see THE BIG DECISION. Reconsidered 2026-07-11, retirement reconfirmed (not written up, see memory only)
+  10_swiss_comparison.ipynb     # REMOVED 2026-07-11 — out of scope ("a separate project"), see [[feedback_scope_discipline]]
+  report.md                     # Paper-ready write-up, one section per analysis — §1-§8 written, §7 has a long addendum
 ```
 
 See [[feedback_analysis_notebooks]] for the report convention (Findings cell in notebook + prose in report.md).
@@ -164,4 +185,4 @@ See [[feedback_analysis_notebooks]] for the report convention (Findings cell in 
 
 ## Next session
 
-Continue with notebook 08 (`08_display_scale.ipynb`) — design the per-event linear display transform (`raw * scale_e + offset_e`) for Career Rating and per-competition Performance Rating, including the negative-value framing decision (honest vs. re-centered) and the top-end growth-rate decision (linear/unbounded vs. soft compression) that `06`'s findings raised. That's the **only remaining open item in Phase 1** — notebook 09 is retired, and Performance Rating's formula question is closed. After 08, Phase 1 analysis is complete and Phase 2 (website) can start — see `steps/todo.md`'s Phase 2 section for the two-rating (not three) architecture and the required "why there's no leaderboard" user-facing messaging.
+**Phase 1 analysis is complete as of 2026-07-11** — all 9 planned notebooks resolved (08 as a documentation note, 09 retired/reconfirmed), and a stray 10th notebook was added and removed the same cycle (out of scope, see [[feedback_scope_discipline]]). Nothing is open in Phase 1. Next work is **Phase 2 (website)** — see `steps/todo.md`'s Phase 2 section for the two-rating (not three) architecture and the required "why there's no leaderboard" user-facing messaging. Before starting Phase 2, re-read `CLAUDE.md`'s Project Overview scope note in full — this project ships exactly two ratings and no ranking/leaderboard feature, settled after extensive back-and-forth, and that decision should not get re-litigated from scratch by a fresh session picking up the website work.
