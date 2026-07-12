@@ -885,6 +885,100 @@ standings for a fuller, probabilistic one. `09_stability_check.ipynb`, originall
 planned to test how sensitive a half-life-weighted Performance Score is to one bad
 competition, is no longer applicable — there is no longer an aggregated, decaying
 number for a bad result to destabilize — and has been dropped from the analysis plan.
+
+#### Second addendum (2026-07-12): a chess-Elo rating, designed properly this time, reaches the same conclusion
+
+The argument against chess-style rating above was reached by pointing out what a naive
+port of Elo would get wrong. A fair objection to that argument is that it only shows a
+*naive* port fails — not that every possible chess-Elo-shaped design would. So the
+question was revisited from the other direction: design the best version of a
+chess-Elo rating actually achievable for this sport, in good faith, and see where it
+leads.
+
+The first design considered kept the "start everyone at 0, add or subtract based on
+whether they finished above or below the field" instinct, but used each round's
+mean and standard deviation of Base Scores to score performance rather than
+comparing directly to the field's summed Base Scores. This was rejected before it was
+built: it rewards a strong competitor for beating a weak field by exactly the field's
+own homogeneity, which is backwards from real chess Elo, where beating a weak,
+expected-to-lose opponent nets close to zero. A field that happens to be tightly
+clustered (everyone solving at a similar, possibly slow, pace) produces a small
+standard deviation, which inflates the z-score of any outlier regardless of the
+absolute size of the skill gap — the reward becomes a function of field homogeneity,
+not the real gap in ability.
+
+The second design was closer to genuine multiplayer Elo: a per-round expected win
+probability against every other competitor, from which `actual − expected` is summed
+across all pairwise matchups to update a running rating. The open question was where
+"expected" comes from. Deriving it the way chess does — purely from the difference
+between two abstract rating numbers — was rejected for the same reason argued above:
+it discards the actual time gap between two competitors, the exact objection already
+raised against porting chess-Elo to this sport. Deriving "expected" instead from each
+competitor's own fitted time distribution (mean, variance, ideally skew, given from
+the same skew-normal shape used by the simulation approach below) keeps real time data
+in the update, and was the version carried forward.
+
+Cold start was the remaining design question: what distribution should a brand-new
+competitor start with, before any of their own results exist? A prior centered on the
+*specific competition's registered field* was considered and rejected — it makes a
+competitor's opening rating swing depend on which competition they happened to debut
+at, penalizing (or inflating) a genuine prodigy's first result purely because of who
+else signed up alongside them, which is the field-access/opponent-composition bias
+already documented above in a different form. A prior derived from *other events* the
+same competitor has already done was also rejected, since skill does not reliably
+transfer between sufficiently different events (a fast 3x3x3 solver with no Square-1
+practice is not meaningfully predicted by their 3x3x3 numbers). The prior that survived
+scrutiny is the *global population* distribution for that event — informative enough
+to be a reasonable starting guess, but agnostic to which specific competition or
+opponents a debut happens to occur against — updated via ordinary Bayesian updating,
+so a first result far from the population prior (e.g. an exceptionally fast debut
+average) shifts the posterior sharply on its own, without requiring several
+competitions to "climb" the way a fixed low starting score would force.
+
+Once expectation is derived from a real fitted distribution rather than an abstract
+rating number, though, the point-tally layer itself becomes the weak link. A running
+total of `actual − expected` deltas is a summary built by compressing a real,
+information-rich distribution down to a single per-round win/loss-shaped signal and
+then reconstructing an estimate from that summary — strictly lossier than simply
+keeping and reading the distribution directly. Removing the point tally and reporting
+the distribution itself instead — a current point estimate, a spread/consistency
+figure, a trajectory of the point estimate over a career, and on-demand pairwise or
+whole-field win probabilities computed by comparing distributions — turns out to
+be functionally identical to the simulation approach already described above
+(`wca-odds-next`'s skew-normal fit, half-life recency weighting, outlier trimming, and
+Monte Carlo simulation for win probability and time-range estimates). This was reached
+independently, starting from "how do we build a fair chess-Elo," not from the
+simulation literature — arriving at the same design from the opposite direction is a
+stronger form of confirmation for the "simulation, not another rating formula"
+conclusion above than simply restating it would have been.
+
+One refinement surfaced in this exercise that the existing simulation implementation
+does not appear to address: `wca-odds-next`'s documented distribution fit uses
+method-of-moments directly on a competitor's real results, which is not well-defined
+or numerically stable for a competitor with only one or two results — exactly the
+population-prior Bayesian cold start worked out above would be a natural fix. This is
+noted for whoever carries out the Phase 3 integration (`.claude/memory/project_phase3_prediction.md`),
+not a build task for this project.
+
+A separate, practical point surfaced in the same discussion, worth recording for the
+"why doesn't this site rank me" messaging the shipped website needs (see the Project
+Overview scope note): a personal best average is a single extreme order statistic —
+by definition the best result a competitor has ever produced — and is therefore
+subject to regression to the mean. A competitor who performs closer to their typical
+result immediately after a PB has not necessarily declined; a PB is, by construction,
+already an unusually good sample from that competitor's own distribution of results,
+and a return to a more typical result is the statistically expected next step, not a
+symptom of anything real changing. This is a concrete, explainable reason the
+simulation-based estimate (built from the full recent spread of a competitor's
+results, with recency weighting and outlier trimming) is a better answer to "how good
+am I right now" than a personal best average alone — not just a fuller one.
+
+**Conclusion**: no new rating or prediction mechanism is introduced by this exercise.
+It independently reconfirms, via a different route, that this project ships exactly
+two ratings and no leaderboard, and that Phase 3's answer to "who's best right now" is
+correctly scoped as an integration with an existing simulation tool rather than a
+rating formula of any shape, chess-inspired or otherwise.
+
 ## 8. Display Scale (`08_display_scale.ipynb` — resolved in-chat, documented as a note in the notebook rather than a full analysis)
 
 **Decision: show the raw Career Rating / Performance Rating number as-is.** No
