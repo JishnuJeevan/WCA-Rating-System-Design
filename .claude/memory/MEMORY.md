@@ -6,3 +6,4 @@
 - [Real Competitor Framing](feedback_real_competitor_framing.md) — check for structural/regional explanations before labeling a real competitor's data pattern unflatteringly (e.g. "farmer")
 - [Phase 3: Prediction](project_phase3_prediction.md) — don't build our own simulation model, a working one (wca-odds-next) already exists; integrate/link/adapt instead of build-and-backtest. Independently reconfirmed 2026-07-12 via a chess-Elo brainstorm that converged on the same answer.
 - [Scope Discipline](feedback_scope_discipline.md) — don't build/revive a notebook for out-of-scope ideas or questions that are true by construction (e.g. cumulative-sum arithmetic)
+- [OpenSkill Spinoff](project_openskill_spinoff.md) — separate standalone project (2026-07-15), rank-only Plackett-Luce/OpenSkill rating; not part of this project's scope, doesn't reopen "no leaderboard" decision
